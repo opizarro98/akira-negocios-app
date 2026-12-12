@@ -1,0 +1,41 @@
+<div class="blank-layout-container justify-content-center align-items-center bg-light">
+  <div class="position-relative row w-100 h-100 bg-gredient justify-content-center">
+    <div class="col-lg-4 d-flex align-items-center">
+      <mat-card class="cardWithShadow boxed-auth w-100">
+        <mat-card-content class="p-32">
+          <div class="text-center">
+            <span class="f-s-24 f-w-700 text-primary">Akira</span>
+            <span class="f-s-24 f-w-400 m-l-4">Negocios</span>
+          </div>
+          <div class="or-border m-t-30">Inicia sesion</div>
+
+          <form class="m-t-30" [formGroup]="form" (ngSubmit)="submit()">
+            <mat-label class="f-s-14 f-w-600 m-b-12 d-block">Usuario</mat-label>
+            <mat-form-field appearance="outline" class="w-100" color="primary">
+              <input matInput formControlName="username" autocomplete="username" />
+              @if (form.controls.username.hasError('required')) {
+              <mat-error>Ingrese su usuario</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-label class="f-s-14 f-w-600 m-b-12 d-block">Contrasena</mat-label>
+            <mat-form-field appearance="outline" class="w-100" color="primary">
+              <input matInput type="password" formControlName="password" autocomplete="current-password" />
+              @if (form.controls.password.hasError('required')) {
+              <mat-error>Ingrese su contrasena</mat-error>
+              }
+            </mat-form-field>
+
+            @if (error()) {
+            <div class="text-error f-s-14 m-b-16" role="alert">{{ error() }}</div>
+            }
+
+            <button mat-flat-button color="primary" class="w-100" type="submit" [disabled]="loading()">
+              {{ loading() ? 'Ingresando...' : 'Iniciar sesion' }}
+            </button>
+          </form>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </div>
+</div>

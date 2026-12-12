@@ -1,0 +1,31 @@
+<mat-toolbar class="topbar gap-10">
+  <!-- Menu en movil -->
+  <button mat-icon-button (click)="toggleMobileNav.emit()" class="d-flex d-lg-none justify-content-center">
+    <i-tabler name="menu-2" class="icon-20 d-flex"></i-tabler>
+  </button>
+
+  <span class="flex-1-auto"></span>
+
+  @if (session(); as s) {
+  <div class="d-none d-md-flex flex-column align-items-end m-r-8">
+    <span class="f-s-14 f-w-600">{{ s.fullName }}</span>
+    <span class="f-s-12 text-muted">
+      {{ roleLabels(s.roles) }}@if (s.branchName) { · {{ s.branchName }} }
+    </span>
+  </div>
+  <button mat-mini-fab [matMenuTriggerFor]="profilemenu" aria-label="Menu de usuario" color="primary">
+    {{ initials(s.fullName) }}
+  </button>
+  <mat-menu #profilemenu="matMenu" class="cardWithShadow topbar-dd">
+    <div class="p-x-16 p-y-8 f-s-14">
+      <div class="f-w-600">{{ s.username }}</div>
+      <div class="text-muted f-s-12">{{ roleLabels(s.roles) }}</div>
+    </div>
+    <mat-divider></mat-divider>
+    <button mat-menu-item (click)="logout()">
+      <mat-icon class="d-flex align-items-center"><i-tabler name="logout" class="icon-18 d-flex"></i-tabler></mat-icon>
+      Cerrar sesion
+    </button>
+  </mat-menu>
+  }
+</mat-toolbar>
