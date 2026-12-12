@@ -8,19 +8,12 @@ PostgreSQL 16 · Flyway · MapStruct · springdoc-openapi · Testcontainers.
 
 ## Levantar en local
 
-Requisitos: Java 17 y Docker.
+Los pasos completos (base de datos, variables de entorno y frontend) están en el
+[README general](../README.md). Resumen desde esta carpeta:
 
 ```bash
-# 1. Base de datos
-docker compose up -d db
-
-# 2. Variables de entorno
-cp .env.example .env
-# Edita .env: genera JWT_SECRET con `openssl rand -base64 32`
-# y define ADMIN_PASSWORD para el administrador inicial.
-set -a; source .env; set +a
-
-# 3. Backend (aplica las migraciones de Flyway al arrancar)
+docker compose -f ../docker-compose.yml up -d db
+set -a; source ../.env; set +a
 ./mvnw spring-boot:run
 ```
 

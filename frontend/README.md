@@ -5,7 +5,7 @@ sobre la plantilla Modernize (versión gratuita) ya adaptada.
 
 ## Levantar en local
 
-Requisitos: Node 20 o superior y el backend corriendo (ver el repositorio `akira-Negocios`).
+Requisitos: Node 20 o superior y el backend corriendo (ver el [README general](../README.md)).
 
 ```bash
 npm install
