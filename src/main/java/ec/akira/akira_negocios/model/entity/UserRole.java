@@ -1,15 +1,21 @@
 package ec.akira.akira_negocios.model.entity;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import org.hibernate.annotations.Comment;
 
 import ec.akira.akira_negocios.auditable.Auditable;
+import ec.akira.akira_negocios.model.enumEntity.RolUserEnum;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,27 +24,24 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@AllArgsConstructor
-@NoArgsConstructor
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
-@Table(name = "user_role")
+@Table(name = "user_role", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "role" }))
 public class UserRole extends Auditable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "user_role_id")
+    private Long userRoleId;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
-    @JsonBackReference
     private User user;
 
-    /*
-     * RELACION MUCHO A UNO CON: ROLE
-     */
-    // @ManyToOne
-    // @JoinColumn(name = "role_id", nullable = false)
-    // @JsonBackReference
-    private String role;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    @Comment("Rol del usuario en el sistema (ADMINISTRADOR, VENDEDOR, BODEGUERO)")
+    private RolUserEnum role;
 }

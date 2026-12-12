@@ -1,87 +1,52 @@
 package ec.akira.akira_negocios.service.impl;
 
-import org.springframework.dao.DataIntegrityViolationException;
+import java.util.Optional;
+
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import ec.akira.akira_negocios.config.JwtService;
-import ec.akira.akira_negocios.model.dto.AuthResponse;
-import ec.akira.akira_negocios.model.dto.LoginResponse;
-import ec.akira.akira_negocios.model.dto.registreUser.ClientResgisterResponse;
-import ec.akira.akira_negocios.model.entity.Client;
+import ec.akira.akira_negocios.model.dto.auth.AuthResponse;
+import ec.akira.akira_negocios.model.dto.auth.LoginRequest;
+import ec.akira.akira_negocios.model.entity.Branch;
+import ec.akira.akira_negocios.model.entity.Employee;
 import ec.akira.akira_negocios.model.entity.Person;
 import ec.akira.akira_negocios.model.entity.User;
-import ec.akira.akira_negocios.repository.ClientRepo;
-import ec.akira.akira_negocios.repository.PersonRepo;
-import ec.akira.akira_negocios.repository.UserRepo;
+import ec.akira.akira_negocios.model.entity.UserRole;
+import ec.akira.akira_negocios.repository.EmployeeRepo;
 import ec.akira.akira_negocios.service.AuthService;
-import ec.akira.akira_negocios.service.mapper.registerclient.PersonUserRegisterMapper;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-        private final UserRepo userRepository;
-        private final PersonRepo personRepository;
-        private final ClientRepo clientRepository;
-        private final JwtService jwtService;
-        private final AuthenticationManager authenticationManager;
-        private final PersonUserRegisterMapper personUserRegisterMapper;
+    private final AuthenticationManager authenticationManager;
+    private final EmployeeRepo employeeRepo;
+    private final JwtService jwtService;
 
-        @Override
-        public AuthResponse login(LoginResponse loginResponse) {
-                try {
-                        authenticationManager.authenticate(
-                                        new UsernamePasswordAuthenticationToken(
-                                                        loginResponse.getUsername(), loginResponse.getPassword()));
+    @Override
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        // Lanza BadCredentialsException o DisabledException, que se traducen a 401.
+        User user = (User) authenticationManager
+                .authenticate(new UsernamePasswordAuthenticationToken(request.username(), request.password()))
+                .getPrincipal();
 
-                        User user = userRepository.findByUsername(loginResponse.getUsername())
-                                        .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
+        Person person = user.getPerson();
+        Optional<Branch> branch = employeeRepo.findFirstByPersonPersonId(person.getPersonId())
+                .map(Employee::getBranch);
 
-                        String token = jwtService.getToken(user);
-
-                        return AuthResponse.builder()
-                                        .token(token)
-                                        .build();
-
-                } catch (BadCredentialsException e) {
-                        throw new BadCredentialsException(
-                                        "Credenciales incorrectas. Verifica tu usuario y contraseña.");
-                } catch (UsernameNotFoundException e) {
-                        throw new UsernameNotFoundException("El usuario no existe.");
-                }
-        }
-
-        @Transactional
-        @Override
-        public AuthResponse register(ClientResgisterResponse registerResponse) {
-                try {
-                        if (userRepository.existsByUsername(registerResponse.getUsername())) {
-                                throw new IllegalArgumentException("El nombre de usuario no esta disponible");
-                        }
-                        Person person = personRepository
-                                        .save(personUserRegisterMapper.toPersonClient(registerResponse));
-                        User user = userRepository
-                                        .save(personUserRegisterMapper.toUserClient(registerResponse, person));
-                        Client client = Client.builder()
-                                        .person(person)
-                                        .build();
-                        clientRepository.save(client);
-                        String token = jwtService.getToken(user);
-                        return AuthResponse.builder()
-                                        .token(token)
-                                        .build();
-                } catch (DataIntegrityViolationException e) {
-                        throw new RuntimeException("Error de integridad de datos al registrar usuario o persona: "
-                                        + e.getMessage());
-                } catch (Exception e) {
-                        throw new RuntimeException("Error al registrar usuario: " + e.getMessage());
-                }
-        }
-
+        return AuthResponse.builder()
+                .token(jwtService.getToken(user))
+                .expiresInMs(jwtService.getExpirationMs())
+                .username(user.getUsername())
+                .fullName(person.getFirstName() + " " + person.getLastName())
+                .roles(user.getUserRoles().stream().map(UserRole::getRole).toList())
+                .branchId(branch.map(Branch::getBranchId).orElse(null))
+                .branchName(branch.map(Branch::getName).orElse(null))
+                .build();
+    }
 }

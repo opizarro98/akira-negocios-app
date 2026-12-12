@@ -5,20 +5,9 @@ import java.time.LocalDate;
 
 import org.hibernate.annotations.Comment;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-
 import ec.akira.akira_negocios.auditable.Auditable;
 import ec.akira.akira_negocios.model.enumEntity.StatusClientDebEnum;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -27,30 +16,32 @@ import lombok.Setter;
 @Entity
 @Table(name = "client_debt")
 public class ClientDebt extends Auditable {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "client_debt_id")
-    @Comment("Identificador del debito del credito de la persona")
+    @Comment("Identificador de la deuda del cliente")
     private Long clientDebtId;
 
-    @Column(nullable = false, name = "pending_amount", columnDefinition = "DECIMAL(10,2)")
-    @Comment("Valor pendinte de la compra")
+    @Column(name = "pending_amount", nullable = false, precision = 12, scale = 2)
+    @Comment("Valor pendiente de pago")
     private BigDecimal pendingAmount;
 
-    @Column(nullable = false, name = "due_date")
-    @Comment("Fecha de vencimiento de la deuda pendiente")
+    @Column(name = "due_date", nullable = false)
+    @Comment("Fecha de vencimiento de la deuda")
     private LocalDate dueDate;
 
-    @Column(nullable = false, name = "status")
-    @Comment("Estado en el que se encuentra la deuda (PENDIENTE, PAGADO)")
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    @Comment("Estado de la deuda (PENDIENTE, PAGADO)")
     private StatusClientDebEnum status;
 
-    /*
-     * RELACION MUCHOS A UNO CON: CLIENT
-     */
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "client_id", nullable = false)
-    @JsonBackReference
     private Client client;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sale_id")
+    @Comment("Venta a credito que origino la deuda")
+    private Sale sale;
 }

@@ -21,11 +21,7 @@ target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
-mvnw
-mvnw.cmd
-.mvn/
 *.http
-*.sql
 
 ### STS ###
 .apt_generated

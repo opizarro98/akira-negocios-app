@@ -1,41 +1,58 @@
 package ec.akira.akira_negocios.config;
 
-import io.jsonwebtoken.*;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.stereotype.Service;
-
-import java.security.Key;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+
 @Service
 public class JwtService {
 
-    private static final String SECRET_KEY = "586E3272357538782F413F4428472B4B6250655368566B597033733676397924";
+    private final SecretKey key;
+    private final long expirationMs;
 
-    public String getToken(UserDetails user) {
-        return getToken(new HashMap<>(), user);
+    public JwtService(@Value("${security.jwt.secret:}") String secret,
+            @Value("${security.jwt.expiration-ms:43200000}") long expirationMs) {
+        if (!StringUtils.hasText(secret)) {
+            throw new IllegalStateException(
+                    "Falta la variable de entorno JWT_SECRET (genera una con: openssl rand -base64 32)");
+        }
+        byte[] keyBytes = Decoders.BASE64.decode(secret);
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException("JWT_SECRET debe tener al menos 32 bytes en Base64");
+        }
+        this.key = Keys.hmacShaKeyFor(keyBytes);
+        this.expirationMs = expirationMs;
     }
 
-    private String getToken(Map<String, Object> extraClaims, UserDetails user) {
+    public String getToken(UserDetails user) {
+        return getToken(Map.of(), user);
+    }
+
+    public String getToken(Map<String, Object> extraClaims, UserDetails user) {
+        long now = System.currentTimeMillis();
         return Jwts.builder()
                 .claims(extraClaims)
                 .subject(user.getUsername())
-                .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis() + 43200000))
-                .signWith(getKey())
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + expirationMs))
+                .signWith(key)
                 .compact();
     }
 
-    private Key getKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET_KEY);
-        return Keys.hmacShaKeyFor(keyBytes);
+    public long getExpirationMs() {
+        return expirationMs;
     }
 
     public String getUsernameFromToken(String token) {
@@ -44,27 +61,15 @@ public class JwtService {
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
         final String username = getUsernameFromToken(token);
-        return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
-    }
-
-    private Claims getAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith((SecretKey) getKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
     }
 
     public <T> T getClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = getAllClaims(token);
+        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
         return claimsResolver.apply(claims);
     }
 
-    private Date getExpiration(String token) {
-        return getClaim(token, Claims::getExpiration);
-    }
-
     private boolean isTokenExpired(String token) {
-        return getExpiration(token).before(new Date());
+        return getClaim(token, Claims::getExpiration).before(new Date());
     }
 }

@@ -1,8 +1,9 @@
 package ec.akira.akira_negocios.service;
 
-import ec.akira.akira_negocios.model.dto.registreUser.EmployeeRegisterResponse;
+import ec.akira.akira_negocios.model.dto.employee.EmployeeRequest;
+import ec.akira.akira_negocios.model.dto.employee.EmployeeResponse;
 
 public interface EmployeeService {
 
-    EmployeeRegisterResponse createEmployee(EmployeeRegisterResponse employee);
+    EmployeeResponse createEmployee(EmployeeRequest request);
 }

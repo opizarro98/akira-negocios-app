@@ -1,12 +1,9 @@
 package ec.akira.akira_negocios.service;
 
-import ec.akira.akira_negocios.model.dto.AuthResponse;
-import ec.akira.akira_negocios.model.dto.LoginResponse;
-import ec.akira.akira_negocios.model.dto.registreUser.ClientResgisterResponse;
+import ec.akira.akira_negocios.model.dto.auth.AuthResponse;
+import ec.akira.akira_negocios.model.dto.auth.LoginRequest;
 
 public interface AuthService {
-    AuthResponse login(LoginResponse request);
 
-    AuthResponse register(ClientResgisterResponse request);
-
+    AuthResponse login(LoginRequest request);
 }

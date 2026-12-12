@@ -5,20 +5,9 @@ import java.time.LocalDate;
 
 import org.hibernate.annotations.Comment;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-
 import ec.akira.akira_negocios.auditable.Auditable;
 import ec.akira.akira_negocios.model.enumEntity.PaymentMethodEnum;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -27,46 +16,32 @@ import lombok.Setter;
 @Entity
 @Table(name = "supplier_payment")
 public class SupplierPayment extends Auditable {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "supplier_payment_id")
     @Comment("Identificador del pago al proveedor")
     private Long supplierPaymentId;
 
-    @Column(nullable = false, name = "payment_method")
-    @Comment("Metodo de pago con el que se hace el pago al proveedor")
     @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 20)
+    @Comment("Metodo de pago")
     private PaymentMethodEnum paymentMethod;
 
-    @Column(nullable = false, name = "amount", columnDefinition = "DECIMAL(10,2)")
-    @Comment("Monto que se paga al proveedor")
+    @Column(name = "amount", nullable = false, precision = 12, scale = 2)
+    @Comment("Monto pagado al proveedor")
     private BigDecimal amount;
 
-    @Column(nullable = false, name = "date")
-    @Comment("Fecha del pago al proveedor")
+    @Column(name = "date", nullable = false)
+    @Comment("Fecha del pago")
     private LocalDate date;
 
-    /*
-     * RELACION MUCHOS A UNO CON: BANK
-     */
-    @ManyToOne
-    @JoinColumn(name = "bank_id", nullable = false)
-    @JsonBackReference
-    private Bank bank;
-
-    /*
-     * RELACION MUCHOS A UNO CON: BANK_ACCOUNT
-     */
-    @ManyToOne
-    @JoinColumn(name = "destination_account_id", nullable = false)
-    @JsonBackReference
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bank_account_id")
+    @Comment("Cuenta de origen; nula cuando el pago es en efectivo")
     private BankAccount bankAccount;
 
-    /*
-     * RELACION MUCHOS A UNO CON: SUPPLIER
-     */
-    @ManyToOne
-    @JoinColumn(name = "supplierId", nullable = false)
-    @JsonBackReference
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "supplier_id", nullable = false)
     private Supplier supplier;
 }

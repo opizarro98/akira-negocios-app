@@ -1,29 +1,15 @@
 package ec.akira.akira_negocios.model.entity;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.hibernate.annotations.Comment;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
-
 import ec.akira.akira_negocios.auditable.Auditable;
 import ec.akira.akira_negocios.model.enumEntity.StatusSaleEnum;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -32,72 +18,59 @@ import lombok.Setter;
 @Entity
 @Table(name = "sale")
 public class Sale extends Auditable {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "sale_id")
     @Comment("Identificador de la venta")
     private Long saleId;
 
-    @Column(nullable = false, name = "date")
-    @Comment("Fecha de la compra")
-    private LocalDate date;
+    @Column(name = "date", nullable = false)
+    @Comment("Fecha y hora de la venta")
+    private LocalDateTime date;
 
-    @Column(nullable = false, name = "total")
-    @Comment("Valor total de la compra")
+    @Column(name = "subtotal", nullable = false, precision = 12, scale = 2)
+    @Comment("Suma de los subtotales sin IVA, ya con descuentos")
+    private BigDecimal subtotal;
+
+    @Column(name = "discount_total", nullable = false, precision = 12, scale = 2)
+    @Comment("Total de descuentos aplicados")
+    private BigDecimal discountTotal;
+
+    @Column(name = "tax_total", nullable = false, precision = 12, scale = 2)
+    @Comment("Total de IVA")
+    private BigDecimal taxTotal;
+
+    @Column(name = "total", nullable = false, precision = 12, scale = 2)
+    @Comment("Total a pagar (subtotal + IVA)")
     private BigDecimal total;
 
-    @Column(nullable = false, name = "iva")
-    @Comment("IVA agregado a la compra")
-    private int iva;
-
-    @Column(nullable = false, name = "total_discount")
-    @Comment("Total de descuento aplicado a la compra")
-    private int total_discount;
-
-    @Column(nullable = true, name = "remarks")
-    @Comment("Observaciones de la compra")
+    @Column(name = "remarks", length = 500)
+    @Comment("Observaciones de la venta")
     private String remarks;
 
-    @Column(nullable = false, name = "status")
-    @Comment("Estado de la compra (CONTADO O CREDITO)")
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    @Comment("Forma de la venta (PAID = contado, CREDIT = credito)")
     private StatusSaleEnum status;
 
-    /*
-     * RELACION UNO A MUCHOS CON: SALE_DETAIL
-     */
-    @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonManagedReference
-    private List<SaleDetail> saleDetails;
+    @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SaleDetail> saleDetails = new ArrayList<>();
 
-    /*
-     * RELACION UNO A MUCHOS CON: SALE_PAYMENT
-     */
-    @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonManagedReference
-    private List<SalePayment> salePayments;
+    @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SalePayment> salePayments = new ArrayList<>();
 
-    /*
-     * RELACION DE MUCHOS A UNO CON: CLIENT
-     */
-    @ManyToOne
-    @JoinColumn(name = "client_id", nullable = false)
-    @JsonBackReference
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_id")
+    @Comment("Cliente; nulo = consumidor final")
     private Client client;
 
-    /*
-     * RELACION DE MUCHOS A UNO CON: BRANCH
-     */
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "branch_id", nullable = false)
-    @JsonBackReference
     private Branch branch;
 
-    /*
-     * RELACION DE MUCHOS A UNO CON: EMPLOYEE
-     */
-    @ManyToOne
-    @JoinColumn(name = "sales_id", nullable = false)
-    @JsonBackReference
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "employee_id", nullable = false)
+    @Comment("Vendedor que registro la venta")
     private Employee employee;
 }
