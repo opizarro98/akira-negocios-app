@@ -1,0 +1,152 @@
+<mat-card class="cardWithShadow">
+  <mat-card-content class="p-24">
+    <h4 class="f-s-20 f-w-600 m-b-4">Registrar empleado</h4>
+    <p class="f-s-14 text-muted m-b-24">Crea la persona, el empleado y su usuario de acceso al sistema.</p>
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <h5 class="f-s-16 f-w-600 m-b-12">Datos personales</h5>
+      <div class="row">
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Cedula / RUC / Pasaporte</mat-label>
+      <input matInput type="text" formControlName="identification" maxlength="15" (blur)="checkIdentification()" />
+      @if (form.controls.identification.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+      @if (form.controls.identification.hasError('alreadyExists')) { <mat-error>Ya existe una persona con esta identificacion</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Correo electronico</mat-label>
+      <input matInput type="email" formControlName="email" />
+      @if (form.controls.email.hasError('email')) { <mat-error>Correo invalido</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Primer nombre</mat-label>
+      <input matInput type="text" formControlName="firstName" />
+      @if (form.controls.firstName.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Segundo nombre</mat-label>
+      <input matInput type="text" formControlName="middleName" />
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Primer apellido</mat-label>
+      <input matInput type="text" formControlName="lastName" />
+      @if (form.controls.lastName.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Segundo apellido</mat-label>
+      <input matInput type="text" formControlName="secondLastName" />
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Celular</mat-label>
+      <input matInput type="text" formControlName="mobilePhone" maxlength="10" />
+      @if (form.controls.mobilePhone.hasError('pattern')) { <mat-error>Debe tener 10 digitos</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Telefono convencional</mat-label>
+      <input matInput type="text" formControlName="landlinePhone" maxlength="10" />
+      @if (form.controls.landlinePhone.hasError('pattern')) { <mat-error>Telefono invalido</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Direccion</mat-label>
+      <input matInput type="text" formControlName="address" />
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Fecha de nacimiento</mat-label>
+      <input matInput [matDatepicker]="birthPicker" formControlName="birthDate" />
+      <mat-datepicker-toggle matSuffix [for]="birthPicker"></mat-datepicker-toggle>
+      <mat-datepicker #birthPicker></mat-datepicker>
+    </mat-form-field>
+  </div>
+      </div>
+
+      <h5 class="f-s-16 f-w-600 m-b-12 m-t-8">Datos laborales</h5>
+      <div class="row">
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Cargo</mat-label>
+      <input matInput type="text" formControlName="position" />
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Salario</mat-label>
+      <input matInput type="number" formControlName="salary" />
+      @if (form.controls.salary.hasError('min')) { <mat-error>No puede ser negativo</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Fecha de contratacion</mat-label>
+      <input matInput [matDatepicker]="hirePicker" formControlName="hireDate" />
+      <mat-datepicker-toggle matSuffix [for]="hirePicker"></mat-datepicker-toggle>
+      <mat-datepicker #hirePicker></mat-datepicker>
+      @if (form.controls.hireDate.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Estado</mat-label>
+      <mat-select formControlName="status">
+        @for (status of statusOptions; track status) {
+        <mat-option [value]="status">{{ status === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+      </div>
+
+      <h5 class="f-s-16 f-w-600 m-b-12 m-t-8">Acceso al sistema</h5>
+      <div class="row">
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Usuario</mat-label>
+      <input matInput type="text" formControlName="username" autocomplete="off" />
+      @if (form.controls.username.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+      @if (form.controls.username.hasError('minlength')) { <mat-error>Minimo 4 caracteres</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Contrasena</mat-label>
+      <input matInput type="password" formControlName="password" autocomplete="new-password" />
+      @if (form.controls.password.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+      @if (form.controls.password.hasError('minlength')) { <mat-error>Minimo 8 caracteres</mat-error> }
+    </mat-form-field>
+  </div>
+  <div class="col-12 col-md-6">
+    <mat-form-field appearance="outline" class="w-100" color="primary">
+      <mat-label>Roles</mat-label>
+      <mat-select formControlName="roles" multiple>
+        @for (role of roleOptions; track role[0]) {
+        <mat-option [value]="role[0]">{{ role[1] }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.roles.hasError('required')) { <mat-error>Asigne al menos un rol</mat-error> }
+    </mat-form-field>
+  </div>
+      </div>
+
+      <button mat-flat-button color="primary" type="submit" class="m-t-8" [disabled]="saving()">
+        {{ saving() ? 'Guardando...' : 'Registrar empleado' }}
+      </button>
+    </form>
+  </mat-card-content>
+</mat-card>

@@ -1,20 +1,14 @@
 import { Component } from '@angular/core';
-import { CoreService } from 'src/app/services/core.service';
+import { RouterModule } from '@angular/router';
 
 @Component({
   selector: 'app-branding',
-  imports: [],
+  imports: [RouterModule],
   template: `
-    <a href="/" class="logodark">
-      <img
-        src="./assets/images/logos/dark-logo.svg"
-        class="align-middle m-2"
-        alt="logo"
-      />
+    <a routerLink="/" class="d-flex align-items-center text-decoration-none p-x-12 p-y-16">
+      <span class="f-s-20 f-w-700 text-primary">Akira</span>
+      <span class="f-s-20 f-w-400 m-l-4">Negocios</span>
     </a>
   `,
 })
-export class BrandingComponent {
-  options = this.settings.getOptions();
-  constructor(private settings: CoreService) {}
-}
+export class BrandingComponent {}
