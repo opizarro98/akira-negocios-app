@@ -46,6 +46,9 @@ para no romper el historial de ventas y movimientos.
 llegue la facturación SRI se evaluará crear un cliente fijo "Consumidor final"
 (9999999999999).
 
+*Actualización (fase 1):* el cliente "Consumidor final" ya existe, creado por la migración
+`V2`. No se puede editar ni desactivar.
+
 ## 2026-12-12 · Montos con BigDecimal y precios sin IVA
 
 Todos los montos son `BigDecimal` con 2 decimales (`numeric(12,2)`). Los precios del
@@ -57,3 +60,31 @@ porque el SRI exige el desglose por tarifa (0% y 15%).
 El frontend usa la URL relativa `/api`. En desarrollo, `proxy.conf.js` la redirige al backend
 (configurable con `API_TARGET`), sin CORS. En producción, frontend y backend se sirven bajo
 el mismo dominio.
+
+## 2026-12-12 · Una persona, varios papeles
+
+`person` es única por identificación. Al registrar un cliente, proveedor o empleado con una
+cédula o RUC que ya existe, se reutiliza esa persona y se actualizan sus datos, en lugar de
+fallar o duplicarla. Lo que no se permite es duplicar el papel (dos clientes con la misma
+persona devuelven 409). La identificación no se puede cambiar después.
+
+## 2026-12-12 · Movimientos de inventario ligados al usuario
+
+`inventory_movement` guarda el usuario que lo registró (no el empleado, porque el
+administrador inicial no tiene ficha de empleado) y el saldo después del movimiento
+(`stock_after`), para tener un kardex sin recalcular. La fila de `branch_product` se bloquea
+(`PESSIMISTIC_WRITE`) durante el movimiento para que dos operaciones simultáneas no
+descuadren el stock. La venta de la fase 2 usará este mismo servicio.
+
+## 2026-12-12 · 422 para reglas de negocio
+
+Los datos mal formados devuelven 400. Una petición válida que rompe una regla del negocio
+(stock insuficiente, contraseña actual incorrecta, desactivarse a uno mismo) devuelve 422
+con un mensaje para mostrar al usuario (`BusinessException`).
+
+## 2026-12-12 · Formato de paginación
+
+Los listados que pueden crecer (clientes, productos, stock, movimientos) usan `page` (desde
+0) y `size` (máximo 100) y devuelven
+`{ content, page, size, totalElements, totalPages }`. Los catálogos pequeños (categorías,
+sucursales, proveedores, empleados) devuelven la lista completa.

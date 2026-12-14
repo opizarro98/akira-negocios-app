@@ -16,10 +16,32 @@ export const routes: Routes = [
         loadComponent: () => import('./features/home/home.component').then((m) => m.HomeComponent),
       },
       {
+        path: 'productos',
+        title: 'Productos',
+        loadComponent: () => import('./features/products/products.component').then((m) => m.ProductsComponent),
+      },
+      {
         path: 'categorias',
         title: 'Categorias',
         loadComponent: () =>
           import('./features/categories/categories.component').then((m) => m.CategoriesComponent),
+      },
+      {
+        path: 'inventario',
+        title: 'Inventario',
+        loadComponent: () =>
+          import('./features/inventory/inventory.component').then((m) => m.InventoryComponent),
+      },
+      {
+        path: 'clientes',
+        title: 'Clientes',
+        loadComponent: () => import('./features/clients/clients.component').then((m) => m.ClientsComponent),
+      },
+      {
+        path: 'proveedores',
+        title: 'Proveedores',
+        loadComponent: () =>
+          import('./features/suppliers/suppliers.component').then((m) => m.SuppliersComponent),
       },
       {
         path: 'empleados',
@@ -27,7 +49,14 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: { roles: ['ADMINISTRADOR'] },
         loadComponent: () =>
-          import('./features/employees/employee-form.component').then((m) => m.EmployeeFormComponent),
+          import('./features/employees/employees.component').then((m) => m.EmployeesComponent),
+      },
+      {
+        path: 'empresa',
+        title: 'Empresa y sucursales',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRADOR'] },
+        loadComponent: () => import('./features/company/company.component').then((m) => m.CompanyComponent),
       },
     ],
   },

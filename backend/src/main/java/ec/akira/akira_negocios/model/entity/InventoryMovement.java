@@ -43,9 +43,14 @@ public class InventoryMovement extends Auditable {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
+    @Column(name = "stock_after", nullable = false)
+    @Comment("Stock de la sucursal despues del movimiento")
+    private int stockAfter;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "employee_id", nullable = false)
-    private Employee employee;
+    @JoinColumn(name = "user_id", nullable = false)
+    @Comment("Usuario que registro el movimiento")
+    private User user;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "branch_id", nullable = false)

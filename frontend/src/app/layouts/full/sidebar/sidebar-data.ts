@@ -1,16 +1,23 @@
 import { NavItem } from './nav-item/nav-item';
 
 /**
- * Menu lateral. Se agregan modulos aqui a medida que existen sus pantallas
- * (Venta, Productos, Inventario, Clientes, Proveedores, Caja, Reportes).
+ * Menu lateral. Los roles deben coincidir con los permisos del backend;
+ * el backend sigue siendo quien decide (el menu solo oculta opciones).
  */
 export const navItems: NavItem[] = [
   { navCap: 'Inicio' },
   { displayName: 'Inicio', iconName: 'home', route: '/inicio' },
 
   { navCap: 'Catalogo' },
+  { displayName: 'Productos', iconName: 'package', route: '/productos' },
   { displayName: 'Categorias', iconName: 'category', route: '/categorias' },
+  { displayName: 'Inventario', iconName: 'building-warehouse', route: '/inventario' },
+
+  { navCap: 'Contactos' },
+  { displayName: 'Clientes', iconName: 'user', route: '/clientes' },
+  { displayName: 'Proveedores', iconName: 'truck', route: '/proveedores' },
 
   { navCap: 'Administracion', roles: ['ADMINISTRADOR'] },
   { displayName: 'Empleados', iconName: 'users', route: '/empleados', roles: ['ADMINISTRADOR'] },
+  { displayName: 'Empresa y sucursales', iconName: 'building-store', route: '/empresa', roles: ['ADMINISTRADOR'] },
 ];

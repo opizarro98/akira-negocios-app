@@ -14,7 +14,9 @@ public record EmployeeResponse(
         BigDecimal salary,
         LocalDate hireDate,
         StatusEmployee status,
+        Boolean active,
         Long branchId,
+        String branchName,
         String username,
         List<RolUserEnum> roles,
         PersonResponse person) {

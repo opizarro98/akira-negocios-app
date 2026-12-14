@@ -9,8 +9,8 @@ porque requieren el RUC activo y la firma electrónica.
 | Fase | Contenido | Estado |
 | --- | --- | --- |
 | 0. Cimientos | Seguridad, modelo de datos, migraciones, módulo de referencia | Terminada |
-| 1. Catálogo | Empresa, sucursales, usuarios, productos, stock, pantallas de gestión | Siguiente |
-| 2. Venta (MVP) | Pantalla de venta, pagos, crédito, caja por turno, ticket | Pendiente |
+| 1. Catálogo | Empresa, sucursales, usuarios, productos, stock, pantallas de gestión | Terminada (falta cargar datos reales) |
+| 2. Venta (MVP) | Pantalla de venta, pagos, crédito, caja por turno, ticket | Siguiente |
 | 3. Completar | Facturación SRI, compras a proveedor, reportes, dashboard | Pendiente |
 
 Puntos de control: la fase 0 cierra con la API probada en Swagger, la fase 1 con el
@@ -56,20 +56,51 @@ catálogo y el stock cargados, y la fase 2 con la primera venta real en una tien
       `postgres`/`root`). El código ya no las usa; solo importa si algún servidor real las tiene.
 - [ ] Archivar en GitHub los repositorios `akira-Negocios` y `akira-Negocios-FrontEnd`.
 
-## Fase 1: Catálogo (siguiente)
+## Fase 1: Catálogo (terminada)
 
-Cada módulo incluye backend (DTO, servicio, endpoints, prueba) y pantalla, siguiendo el
-patrón de Categorías.
+Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 
-- [ ] Empresa: datos del negocio, RUC y tarifa de IVA por defecto.
-- [ ] Sucursales: CRUD y asignación de empleados a una sucursal.
-- [ ] Empleados: listado, edición, desactivación y cambio de contraseña.
-- [ ] Proveedores: CRUD.
-- [ ] Clientes: listado, edición y búsqueda por identificación (el alta ya existe).
-- [ ] Productos: CRUD con categoría, proveedor, precios, IVA y código de barras.
-- [ ] Stock por sucursal: carga inicial y movimientos de entrada y salida con motivo.
-- [ ] Alertas de stock mínimo.
-- [ ] Datos semilla en una migración: cliente "Consumidor final" y bancos de Ecuador.
+### Backend
+
+- [x] Empresa: `GET/PUT /company` (una sola empresa; solo el administrador la edita).
+- [x] Sucursales: CRUD en `/branches` con borrado lógico.
+- [x] Empleados: listado, edición, desactivación (ya no puede iniciar sesión) y
+      restablecer contraseña. El administrador no puede desactivarse ni quitarse su rol.
+- [x] Cambio de la propia contraseña: `PUT /auth/password`.
+- [x] Proveedores: CRUD en `/suppliers`.
+- [x] Clientes: búsqueda paginada por cédula/RUC o nombre, edición, desactivación y
+      `GET /clients/by-identification/{id}`.
+- [x] Una misma persona puede ser cliente, proveedor y empleado sin duplicarse.
+- [x] Productos: CRUD paginado con filtro por categoría, búsqueda por código de barras
+      (`GET /products/barcode/{code}`) y precio final con IVA calculado.
+- [x] Stock por sucursal (`GET /stock`): incluye productos sin movimientos (stock 0) y
+      marca los que están en el mínimo o por debajo (`lowOnly=true` para filtrarlos).
+- [x] Movimientos de entrada y salida (`POST /inventory-movements`): bloquean la fila de
+      stock, no permiten quedar en negativo, guardan el saldo y el usuario que lo hizo.
+- [x] Kardex por sucursal y producto (`GET /inventory-movements`).
+- [x] Migración `V2`: movimientos ligados al usuario, cliente "Consumidor final"
+      (9999999999999) y 12 bancos de Ecuador.
+- [x] Reglas de negocio con respuesta 422 y mensaje claro (por ejemplo, "Stock insuficiente").
+- [x] 17 pruebas automáticas (6 nuevas de integración para la fase 1).
+
+### Frontend
+
+- [x] Empresa y sucursales (administrador).
+- [x] Empleados: listado, alta y edición en diálogo, restablecer contraseña y desactivar.
+- [x] Clientes: búsqueda paginada, alta y edición (Consumidor final protegido).
+- [x] Proveedores: listado con filtro, alta y edición.
+- [x] Productos: búsqueda, filtro por categoría, formulario con precio final calculado
+      e IVA por defecto de la empresa.
+- [x] Inventario: selector de sucursal, stock con alertas de mínimo, entradas y salidas
+      con motivo, y kardex.
+- [x] "Cambiar contraseña" en el menú del usuario.
+- [x] Campos de persona reutilizables para clientes, proveedores y empleados.
+
+### Pendiente para cerrar el punto de control
+
+- [ ] Cargar la empresa, las sucursales, los productos y el stock inicial de una tienda real.
+- [ ] Probar las pantallas en el navegador con usuarios de cada rol (las pruebas automáticas
+      y de API pasan, pero no se ha recorrido la interfaz con clics).
 
 **Punto de control:** catálogo y stock de una sucursal real cargados en el sistema.
 

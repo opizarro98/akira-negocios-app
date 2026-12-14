@@ -68,6 +68,11 @@ public class GlobalExceptionHandler {
         return build(request, HttpStatus.CONFLICT, ex.getMessage(), null);
     }
 
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiErrorResponse> handleBusiness(BusinessException ex, HttpServletRequest request) {
+        return build(request, HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), null);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleIntegrity(DataIntegrityViolationException ex,
             HttpServletRequest request) {

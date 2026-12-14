@@ -10,7 +10,7 @@ facturación electrónica del SRI (Ecuador).
 | [`frontend/`](frontend/) | Interfaz web | Angular 19, Angular Material |
 | [`docs/`](docs/) | Avance del proyecto y decisiones técnicas | Markdown |
 
-Estado actual: **fase 0 terminada** (seguridad, base de datos y módulo de referencia).
+Estado actual: **fase 1 terminada** (catálogo, clientes, proveedores, empleados y stock por sucursal). Sigue la fase 2: la venta.
 Detalle y próximos pasos en [`docs/avance.md`](docs/avance.md).
 
 ## Levantar el proyecto en local

@@ -22,6 +22,10 @@
       <div class="text-muted f-s-12">{{ roleLabels(s.roles) }}</div>
     </div>
     <mat-divider></mat-divider>
+    <button mat-menu-item (click)="changePassword()">
+      <mat-icon class="d-flex align-items-center"><i-tabler name="lock" class="icon-18 d-flex"></i-tabler></mat-icon>
+      Cambiar contrasena
+    </button>
     <button mat-menu-item (click)="logout()">
       <mat-icon class="d-flex align-items-center"><i-tabler name="logout" class="icon-18 d-flex"></i-tabler></mat-icon>
       Cerrar sesion

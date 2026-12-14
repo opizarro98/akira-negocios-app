@@ -1,0 +1,122 @@
+<h2 mat-dialog-title>{{ product ? 'Editar producto' : 'Nuevo producto' }}</h2>
+<form [formGroup]="form" (ngSubmit)="save()">
+  <mat-dialog-content>
+    <div class="row">
+      <div class="col-12 col-md-8">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Nombre</mat-label>
+          <input matInput formControlName="name" maxlength="150" />
+          @if (form.controls.name.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Codigo de barras</mat-label>
+          <input matInput formControlName="barcode" maxlength="100" autocomplete="off" />
+          <mat-hint>Puede escanearlo aqui</mat-hint>
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Categoria</mat-label>
+          <mat-select formControlName="categoryId">
+            @for (c of categories(); track c.categoryId) {
+            <mat-option [value]="c.categoryId">{{ c.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.categoryId.hasError('required')) { <mat-error>Seleccione una categoria</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Proveedor habitual</mat-label>
+          <mat-select formControlName="supplierId">
+            <mat-option [value]="null">Ninguno</mat-option>
+            @for (s of suppliers(); track s.supplierId) {
+            <mat-option [value]="s.supplierId">{{ s.companyName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Tipo</mat-label>
+          <mat-select formControlName="type">
+            @for (t of typeOptions; track t.value) {
+            <mat-option [value]="t.value">{{ t.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+
+    <h5 class="f-s-16 f-w-600 m-b-12">Precios (sin IVA)</h5>
+    <div class="row">
+      <div class="col-6 col-md-3">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Costo de compra</mat-label>
+          <input matInput type="number" formControlName="purchasePrice" min="0" step="0.01" />
+          @if (form.controls.purchasePrice.invalid) { <mat-error>Valor invalido</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-6 col-md-3">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Precio de venta</mat-label>
+          <input matInput type="number" formControlName="retailPrice" min="0" step="0.01" />
+          @if (form.controls.retailPrice.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+          @else if (form.controls.retailPrice.invalid) { <mat-error>Mayor a 0, max. 2 decimales</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-6 col-md-3">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Precio mayorista</mat-label>
+          <input matInput type="number" formControlName="wholesalePrice" min="0" step="0.01" />
+          @if (form.controls.wholesalePrice.invalid) { <mat-error>Valor invalido</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-6 col-md-3">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>IVA</mat-label>
+          <mat-select formControlName="taxRate">
+            @for (rate of taxOptions(); track rate) {
+            <mat-option [value]="rate">{{ rate }}%</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
+    <p class="f-s-14 m-t-0 m-b-16">
+      Precio final al publico: <strong>${{ priceWithTax() | number: '1.2-2' }}</strong>
+    </p>
+
+    <h5 class="f-s-16 f-w-600 m-b-12">Inventario</h5>
+    <div class="row">
+      <div class="col-6 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Stock minimo</mat-label>
+          <input matInput type="number" formControlName="minimumStock" min="0" />
+          <mat-hint>Avisa cuando el stock llegue a este valor</mat-hint>
+          @if (form.controls.minimumStock.invalid) { <mat-error>No puede ser negativo</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-6 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Fecha de expiracion</mat-label>
+          <input matInput [matDatepicker]="expPicker" formControlName="expirationDate" />
+          <mat-datepicker-toggle matSuffix [for]="expPicker"></mat-datepicker-toggle>
+          <mat-datepicker #expPicker></mat-datepicker>
+        </mat-form-field>
+      </div>
+      <div class="col-12">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Descripcion</mat-label>
+          <textarea matInput formControlName="description" rows="2" maxlength="500"></textarea>
+        </mat-form-field>
+      </div>
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="saving()">Guardar</button>
+  </mat-dialog-actions>
+</form>

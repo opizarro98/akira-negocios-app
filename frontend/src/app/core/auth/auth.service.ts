@@ -18,6 +18,11 @@ export class AuthService {
   readonly session = this.sessionState.asReadonly();
   readonly isLoggedIn = computed(() => this.sessionState() !== null);
 
+  /** Cambio de la propia contrasena (PUT /auth/password). */
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.put<void>(`${environment.apiUrl}/auth/password`, { currentPassword, newPassword });
+  }
+
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, credentials).pipe(
       tap((response) => {

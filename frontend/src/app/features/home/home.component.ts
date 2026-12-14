@@ -22,9 +22,12 @@ import { ROLE_LABELS } from 'src/app/core/auth/auth.models';
       <mat-card-content class="p-24">
         <h5 class="f-s-16 f-w-600 m-b-12">Accesos rapidos</h5>
         <div class="d-flex gap-12 flex-wrap">
-          <a mat-stroked-button routerLink="/categorias">Categorias</a>
+          <a mat-stroked-button routerLink="/productos">Productos</a>
+          <a mat-stroked-button routerLink="/inventario">Inventario</a>
+          <a mat-stroked-button routerLink="/clientes">Clientes</a>
           @if (isAdmin()) {
-          <a mat-stroked-button routerLink="/empleados">Registrar empleado</a>
+          <a mat-stroked-button routerLink="/empleados">Empleados</a>
+          <a mat-stroked-button routerLink="/empresa">Empresa y sucursales</a>
           }
         </div>
       </mat-card-content>

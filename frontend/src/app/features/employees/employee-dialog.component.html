@@ -1,0 +1,98 @@
+<h2 mat-dialog-title>{{ employee ? 'Editar empleado' : 'Registrar empleado' }}</h2>
+<form [formGroup]="form" (ngSubmit)="save()">
+  <mat-dialog-content>
+    <h5 class="f-s-16 f-w-600 m-b-12">Datos personales</h5>
+    <app-person-fields [form]="form.controls.person" [lockIdentification]="!!employee" />
+
+    <h5 class="f-s-16 f-w-600 m-b-12 m-t-8">Datos laborales</h5>
+    <div class="row">
+      <div class="col-12 col-md-6">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Cargo</mat-label>
+          <input matInput formControlName="position" maxlength="100" />
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-6">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Sucursal</mat-label>
+          <mat-select formControlName="branchId">
+            <mat-option [value]="null">Sin sucursal</mat-option>
+            @for (b of branches(); track b.branchId) {
+            <mat-option [value]="b.branchId">{{ b.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Salario</mat-label>
+          <input matInput type="number" formControlName="salary" min="0" />
+          @if (form.controls.salary.hasError('min')) { <mat-error>No puede ser negativo</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Fecha de contratacion</mat-label>
+          <input matInput [matDatepicker]="hirePicker" formControlName="hireDate" />
+          <mat-datepicker-toggle matSuffix [for]="hirePicker"></mat-datepicker-toggle>
+          <mat-datepicker #hirePicker></mat-datepicker>
+          @if (form.controls.hireDate.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Estado</mat-label>
+          <mat-select formControlName="status">
+            @for (status of statusOptions; track status) {
+            <mat-option [value]="status">{{ status === 'ACTIVO' ? 'Activo' : 'Inactivo' }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>Inactivo no puede iniciar sesion</mat-hint>
+        </mat-form-field>
+      </div>
+    </div>
+
+    <h5 class="f-s-16 f-w-600 m-b-12 m-t-8">Acceso al sistema</h5>
+    <div class="row">
+      @if (!employee) {
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Usuario</mat-label>
+          <input matInput formControlName="username" autocomplete="off" />
+          @if (form.controls.username.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+          @if (form.controls.username.hasError('minlength')) { <mat-error>Minimo 4 caracteres</mat-error> }
+        </mat-form-field>
+      </div>
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Contrasena</mat-label>
+          <input matInput type="password" formControlName="password" autocomplete="new-password" />
+          @if (form.controls.password.hasError('required')) { <mat-error>Campo obligatorio</mat-error> }
+          @if (form.controls.password.hasError('minlength')) { <mat-error>Minimo 8 caracteres</mat-error> }
+        </mat-form-field>
+      </div>
+      } @else {
+      <div class="col-12 col-md-4 d-flex align-items-center m-b-16">
+        <span class="f-s-14">Usuario: <strong>{{ employee.username || '-' }}</strong></span>
+      </div>
+      }
+      <div class="col-12 col-md-4">
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Roles</mat-label>
+          <mat-select formControlName="roles" multiple>
+            @for (role of roleOptions; track role[0]) {
+            <mat-option [value]="role[0]">{{ role[1] }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.roles.hasError('required')) { <mat-error>Asigne al menos un rol</mat-error> }
+        </mat-form-field>
+      </div>
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+      {{ saving() ? 'Guardando...' : 'Guardar' }}
+    </button>
+  </mat-dialog-actions>
+</form>
