@@ -7,6 +7,9 @@
           Mostrar inactivos
         </mat-slide-toggle>
         @if (canEdit) {
+        <button mat-stroked-button color="primary" (click)="openImport()">
+          <i-tabler name="upload" class="icon-18 m-r-4"></i-tabler> Importar desde Excel/CSV
+        </button>
         <button mat-flat-button color="primary" (click)="open()">Nuevo producto</button>
         }
       </div>

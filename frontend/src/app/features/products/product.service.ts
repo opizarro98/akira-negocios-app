@@ -49,6 +49,35 @@ export interface ProductFilter {
   includeInactive: boolean;
 }
 
+export type ImportAction = 'CREAR' | 'ACTUALIZAR' | 'ERROR';
+
+/** Resultado de una fila del archivo de importacion. */
+export interface ProductImportRow {
+  row: number;
+  barcode: string | null;
+  name: string | null;
+  categoryName: string | null;
+  retailPriceWithTax: number | null;
+  initialStock: number | null;
+  action: ImportAction;
+  productId: number | null;
+  errors: string[];
+  notes: string[];
+}
+
+/** applied=false: solo revision. applied=true: se guardaron las filas validas. */
+export interface ProductImportResult {
+  applied: boolean;
+  totalRows: number;
+  created: number;
+  updated: number;
+  withErrors: number;
+  stockLoaded: number;
+  newCategories: string[];
+  ignoredColumns: string[];
+  rows: ProductImportRow[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   private readonly http = inject(HttpClient);
@@ -82,5 +111,20 @@ export class ProductService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
+  /** dryRun=true revisa el archivo sin guardar; false guarda las filas validas. */
+  importFile(file: File, branchId: number | null, dryRun: boolean): Observable<ProductImportResult> {
+    const body = new FormData();
+    body.append('file', file);
+    let params = new HttpParams().set('dryRun', dryRun);
+    if (branchId != null) {
+      params = params.set('branchId', branchId);
+    }
+    return this.http.post<ProductImportResult>(`${this.url}/import`, body, { params });
+  }
+
+  template(format: 'xlsx' | 'csv'): Observable<Blob> {
+    return this.http.get(`${this.url}/import/template`, { params: { format }, responseType: 'blob' });
   }
 }

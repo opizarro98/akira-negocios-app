@@ -13,6 +13,7 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { Category, CategoryService } from '../categories/category.service';
 import { Product, ProductService } from './product.service';
 import { ProductDialogComponent } from './product-dialog.component';
+import { ProductImportDialogComponent } from './product-import-dialog.component';
 
 @Component({
   selector: 'app-products',
@@ -95,6 +96,13 @@ export class ProductsComponent implements OnInit {
       .open(ProductDialogComponent, { data: product, width: '820px', maxWidth: '95vw' })
       .afterClosed()
       .subscribe((saved) => saved && this.load());
+  }
+
+  openImport(): void {
+    this.dialog
+      .open(ProductImportDialogComponent, { width: '960px', maxWidth: '95vw', disableClose: true })
+      .afterClosed()
+      .subscribe((imported) => imported && this.reload());
   }
 
   deactivate(product: Product): void {

@@ -9,6 +9,7 @@ import {
   IconBuildingWarehouse,
   IconCategory,
   IconEdit,
+  IconFileSpreadsheet,
   IconHistory,
   IconHome,
   IconKey,
@@ -22,6 +23,7 @@ import {
   IconTruck,
   IconUser,
   IconUsers,
+  IconUpload,
   IconX,
 } from 'angular-tabler-icons/icons';
 import { NgScrollbarModule } from 'ngx-scrollbar';
@@ -50,6 +52,7 @@ export const appConfig: ApplicationConfig = {
         IconBuildingWarehouse,
         IconCategory,
         IconEdit,
+        IconFileSpreadsheet,
         IconHistory,
         IconHome,
         IconKey,
@@ -61,6 +64,7 @@ export const appConfig: ApplicationConfig = {
         IconPlus,
         IconTrash,
         IconTruck,
+        IconUpload,
         IconUser,
         IconUsers,
         IconX,

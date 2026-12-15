@@ -1,5 +1,6 @@
 package ec.akira.akira_negocios.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -24,6 +25,9 @@ public interface ProductRepo extends JpaRepository<Product, Long> {
     boolean existsByBarcode(String barcode);
 
     boolean existsByBarcodeAndProductIdNot(String barcode, Long productId);
+
+    /** Productos sin codigo de barras con ese nombre (para reconocerlos al importar). */
+    List<Product> findByBarcodeIsNullAndNameIgnoreCase(String name);
 
     @EntityGraph(attributePaths = { "category", "supplier" })
     @Query("""

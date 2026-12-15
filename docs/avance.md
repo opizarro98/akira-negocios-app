@@ -1,6 +1,6 @@
 # Avance del proyecto
 
-Última actualización: 12 de diciembre de 2026.
+Última actualización: 14 de diciembre de 2026.
 
 El objetivo inmediato es un **MVP que permita hacer una venta real en una sucursal**
 (fases 0 a 2). La facturación electrónica del SRI y los reportes van en la fase 3,
@@ -10,7 +10,7 @@ porque requieren el RUC activo y la firma electrónica.
 | --- | --- | --- |
 | 0. Cimientos | Seguridad, modelo de datos, migraciones, módulo de referencia | Terminada |
 | 1. Catálogo | Empresa, sucursales, usuarios, productos, stock, pantallas de gestión | Terminada (falta cargar datos reales) |
-| 2. Venta (MVP) | Pantalla de venta, pagos, crédito, caja por turno, ticket | Siguiente |
+| 2. Venta (MVP) | Carga masiva de productos, pantalla de venta, pagos, crédito, caja por turno, ticket | En curso |
 | 3. Completar | Facturación SRI, compras a proveedor, reportes, dashboard | Pendiente |
 
 Puntos de control: la fase 0 cierra con la API probada en Swagger, la fase 1 con el
@@ -98,7 +98,8 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 
 ### Pendiente para cerrar el punto de control
 
-- [ ] Cargar la empresa, las sucursales, los productos y el stock inicial de una tienda real.
+- [ ] Cargar la empresa, las sucursales, los productos y el stock inicial de una tienda real
+      (los productos y el stock ya se pueden subir desde Excel o CSV, ver fase 2).
 - [ ] Probar las pantallas en el navegador con usuarios de cada rol (las pruebas automáticas
       y de API pasan, pero no se ha recorrido la interfaz con clics).
 
@@ -106,6 +107,16 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 
 ## Fase 2: Venta (MVP)
 
+- [x] Carga masiva de productos desde Excel (.xlsx, .xls) o CSV (`POST /products/import`):
+  - Plantilla descargable en Excel o CSV (`GET /products/import/template`).
+  - Dos pasos: primero revisa el archivo sin guardar nada y muestra qué pasará con cada fila
+    (nuevo, se actualiza o error con el motivo); luego guarda las filas válidas en una sola
+    transacción.
+  - Si el código de barras ya existe, actualiza el producto (las celdas vacías conservan el
+    valor actual). Crea las categorías que falten. Acepta precio sin IVA o PVP con IVA.
+  - Columna `stock_inicial` opcional: se registra como entrada en la sucursal elegida.
+  - CSV con `,` o `;`, en UTF-8 o en la codificación de Excel en Windows. Máximo 5 MB y 5000 filas.
+  - 8 pruebas nuevas (25 en total).
 - [ ] Venta como una sola transacción: descuenta stock, registra el movimiento, los pagos y,
       si es a crédito, la deuda del cliente.
 - [ ] Pantalla de venta rápida: búsqueda, lector de código de barras y atajos de teclado.
