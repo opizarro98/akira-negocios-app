@@ -4,7 +4,12 @@
     <mat-card class="cardWithShadow">
       <mat-card-content class="p-24">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-12 m-b-8">
-          <h5 class="f-s-16 f-w-600 m-0">Nueva venta</h5>
+          <div class="d-flex align-items-center gap-8">
+            <h5 class="f-s-16 f-w-600 m-0">Nueva venta</h5>
+            <button mat-icon-button matTooltip="Configurar ticket" (click)="ticketSettings()">
+              <i-tabler name="printer" class="icon-20 d-flex"></i-tabler>
+            </button>
+          </div>
           @if (fixedBranch) {
           <span class="f-s-14 text-muted">Sucursal: <strong>{{ branchName() }}</strong></span>
           } @else {

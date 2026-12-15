@@ -6,6 +6,8 @@ import { MaterialModule } from 'src/app/material.module';
 import { errorMessage } from 'src/app/core/api/api-error';
 import { NotificationService } from 'src/app/services/notification.service';
 import { Client } from '../clients/client.service';
+import { TicketService } from './ticket/ticket.service';
+import { loadTicketSettings } from './ticket/ticket-settings';
 import { PAYMENT_LABELS, PaymentMethod, Sale, SaleLineRequest, SaleService, fromCents, toCents } from './sale.service';
 
 export interface CheckoutData {
@@ -52,6 +54,7 @@ export class CheckoutDialogComponent {
   private readonly ref = inject(MatDialogRef<CheckoutDialogComponent>);
   private readonly service = inject(SaleService);
   private readonly notify = inject(NotificationService);
+  private readonly tickets = inject(TicketService);
   private readonly receivedInput = viewChild<ElementRef<HTMLInputElement>>('receivedInput');
 
   readonly methods = Object.keys(PAYMENT_LABELS) as PaymentMethod[];
@@ -112,6 +115,11 @@ export class CheckoutDialogComponent {
 
   @HostListener('keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
+    if (this.done() && (event.key === 'p' || event.key === 'P')) {
+      event.preventDefault();
+      this.printTicket();
+      return;
+    }
     if (event.key !== 'Enter') {
       return;
     }
@@ -193,12 +201,22 @@ export class CheckoutDialogComponent {
           this.saving.set(false);
           this.done.set(sale);
           this.ref.disableClose = true;
+          if (loadTicketSettings().autoPrint) {
+            this.printTicket();
+          }
         },
         error: (err) => {
           this.saving.set(false);
           this.notify.error(errorMessage(err, 'No se pudo registrar la venta'), 6000);
         },
       });
+  }
+
+  printTicket(): void {
+    const sale = this.done();
+    if (sale) {
+      this.tickets.print(sale);
+    }
   }
 
   finish(): void {

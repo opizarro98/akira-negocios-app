@@ -134,7 +134,16 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 - [ ] Anular una venta (devolver el stock).
 - [ ] Elegir la cuenta bancaria de destino en transferencias (el backend ya la acepta).
 - [ ] Caja por turno: apertura, cierre y arqueo.
-- [ ] Ticket para impresora térmica.
+- [x] Ticket para impresora térmica de 58 u 80 mm, con el diálogo de impresión del navegador
+      (sirve con cualquier impresora instalada en el sistema):
+  - Encabezado con empresa, RUC, sucursal y teléfonos; productos, subtotales, IVA, pagos,
+    cambio y crédito. Lleva "Documento sin validez tributaria" hasta tener la facturación del SRI.
+  - Se imprime al confirmar la venta (automático o con la tecla P) y se reimprime desde el
+    detalle de la venta, marcado como "REIMPRESION".
+  - Configuración por equipo (botón de impresora en `/vender`): ancho del papel, impresión
+    automática, mensaje al pie e impresión de prueba.
+  - Para imprimir sin diálogo: impresora térmica como predeterminada y Chrome abierto con
+    `--kiosk-printing`.
 
 **Punto de control:** primera venta real en una tienda.
 

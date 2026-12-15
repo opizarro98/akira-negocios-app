@@ -21,6 +21,9 @@
   </div>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
+  <button mat-stroked-button color="primary" (click)="printTicket()">
+    <i-tabler name="printer" class="icon-18 m-r-4"></i-tabler> Imprimir ticket (P)
+  </button>
   <button mat-flat-button color="primary" cdkFocusInitial (click)="finish()">Nueva venta (Enter)</button>
 </mat-dialog-actions>
 } @else {

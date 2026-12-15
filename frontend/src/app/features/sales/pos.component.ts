@@ -15,6 +15,7 @@ import { CONSUMIDOR_FINAL, Client, ClientService } from '../clients/client.servi
 import { ClientDialogComponent } from '../clients/client-dialog.component';
 import { Product, ProductService } from '../products/product.service';
 import { CheckoutDialogComponent, CheckoutData } from './checkout-dialog.component';
+import { TicketSettingsDialogComponent } from './ticket/ticket-settings-dialog.component';
 import { Sale, cartTotals, fromCents } from './sale.service';
 
 const BRANCH_KEY = 'akira_branch';
@@ -118,6 +119,13 @@ export class PosComponent {
       event.preventDefault();
       this.checkout();
     }
+  }
+
+  ticketSettings(): void {
+    this.dialog
+      .open(TicketSettingsDialogComponent, { width: '480px', maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe(() => this.focusSearch());
   }
 
   changeBranch(id: number): void {

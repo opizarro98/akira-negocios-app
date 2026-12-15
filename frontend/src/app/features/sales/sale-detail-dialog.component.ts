@@ -5,6 +5,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { errorMessage } from 'src/app/core/api/api-error';
 import { NotificationService } from 'src/app/services/notification.service';
 import { PAYMENT_LABELS, Sale, SaleService } from './sale.service';
+import { TicketService } from './ticket/ticket.service';
 
 /** Detalle de una venta: productos, totales y pagos. */
 @Component({
@@ -58,6 +59,9 @@ import { PAYMENT_LABELS, Sale, SaleService } from './sale.service';
     <mat-dialog-content><mat-progress-bar mode="indeterminate"></mat-progress-bar></mat-dialog-content>
     }
     <mat-dialog-actions align="end">
+      @if (sale(); as s) {
+      <button mat-stroked-button color="primary" (click)="tickets.print(s, true)">Reimprimir ticket</button>
+      }
       <button mat-button mat-dialog-close>Cerrar</button>
     </mat-dialog-actions>
   `,
@@ -65,6 +69,7 @@ import { PAYMENT_LABELS, Sale, SaleService } from './sale.service';
 export class SaleDetailDialogComponent {
   readonly labels = PAYMENT_LABELS;
   readonly sale = signal<Sale | null>(null);
+  readonly tickets = inject(TicketService);
 
   constructor() {
     const notify = inject(NotificationService);
