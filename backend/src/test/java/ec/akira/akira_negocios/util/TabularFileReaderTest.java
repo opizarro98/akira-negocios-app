@@ -34,6 +34,16 @@ class TabularFileReaderTest {
     }
 
     @Test
+    void detectsSemicolonWhenHeaderIsNotOnFirstLine() {
+        String csv = "\r\n\r\nnombre;categoria;precio_venta\r\nLeche, entera;Lacteos;1.05\r\n";
+        Table table = TabularFileReader.read("productos.csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(table.headers()).containsExactly("nombre", "categoria", "precioventa");
+        assertThat(table.rows().get(0).get("nombre")).isEqualTo("Leche, entera");
+        assertThat(table.rows().get(0).number()).isEqualTo(4);
+    }
+
+    @Test
     void fallsBackToWindows1252() {
         byte[] bytes = "nombre,categoria\nCafé,Bebidas\n".getBytes(Charset.forName("windows-1252"));
         Table table = TabularFileReader.read("p.csv", bytes);

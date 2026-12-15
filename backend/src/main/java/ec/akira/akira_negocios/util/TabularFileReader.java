@@ -252,19 +252,30 @@ public final class TabularFileReader {
         }
     }
 
-    /** El separador mas frecuente en la primera linea, fuera de comillas. */
+    /**
+     * El separador mas frecuente en la primera linea con contenido (la cabecera), fuera de
+     * comillas. Se saltan las lineas en blanco iniciales, igual que en toTable.
+     */
     private static char detectDelimiter(String text) {
         int semicolons = 0;
         int commas = 0;
         int tabs = 0;
         boolean quoted = false;
+        boolean content = false;
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
             if (ch == '"') {
                 quoted = !quoted;
+                content = true;
             } else if (!quoted) {
                 if (ch == '\n' || ch == '\r') {
-                    break;
+                    if (content) {
+                        break;
+                    }
+                    continue;
+                }
+                if (!Character.isWhitespace(ch) || ch == '\t') {
+                    content = true;
                 }
                 switch (ch) {
                     case ';' -> semicolons++;
