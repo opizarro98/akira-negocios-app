@@ -25,6 +25,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ec.akira.akira_negocios.AbstractIntegrationTest;
 import ec.akira.akira_negocios.repository.BranchProductRepo;
+import ec.akira.akira_negocios.repository.CashMovementRepo;
+import ec.akira.akira_negocios.repository.CashSessionRepo;
 import ec.akira.akira_negocios.repository.CategoryRepo;
 import ec.akira.akira_negocios.repository.ClientDebtRepo;
 import ec.akira.akira_negocios.repository.InventoryMovementRepo;
@@ -51,11 +53,17 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
     private ProductRepo productRepo;
     @Autowired
     private CategoryRepo categoryRepo;
+    @Autowired
+    private CashMovementRepo cashMovementRepo;
+    @Autowired
+    private CashSessionRepo cashSessionRepo;
 
     @AfterEach
     void clean() {
         clientDebtRepo.deleteAll();
         saleRepo.deleteAll();
+        cashMovementRepo.deleteAll();
+        cashSessionRepo.deleteAll();
         movementRepo.deleteAll();
         branchProductRepo.deleteAll();
         productRepo.deleteAll();
@@ -78,6 +86,14 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
         long rice = product(admin, "Arroz venta", "2.50", "0", categoryId);
         stockIn(admin, branchId, milk, 10);
         stockIn(admin, branchId, rice, 5);
+
+        // Sin caja abierta no se vende.
+        sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":1}],"payments":[{"method":"EFECTIVO","amount":1.15}]}
+                """.formatted(branchId, milk))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Abra su caja antes de vender"));
+        openCash(admin, branchId, "0");
 
         // Contado en efectivo; el mismo producto en dos lineas se junta.
         long saleId = id(sell(admin, """
@@ -167,6 +183,7 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
                  "username":"cajero1","password":"Cajero1234","roles":["VENDEDOR"]}
                 """.formatted(branchId)).andExpect(status().isCreated());
         String seller = bearer(token("cajero1", "Cajero1234"));
+        openCash(seller, branchId, "20");
         sell(seller, """
                 {"branchId":%d,"lines":[{"productId":%d,"quantity":1}],"payments":[{"method":"QR","amount":1.15}]}
                 """.formatted(branchId, milk)).andExpect(status().isCreated())
@@ -186,7 +203,137 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
                 """.formatted(branchId, milk)).andExpect(status().isForbidden());
     }
 
+    @Test
+    void cashSessionFlow() throws Exception {
+        String admin = adminAuth();
+        send(put("/company"), admin, """
+                {"name":"Akira Market","ruc":"0190000000001","address":"Cuenca","ivaRate":15}
+                """).andExpect(status().isOk());
+        long branchA = id(send(post("/branches"), admin, "{\"name\":\"Sucursal Caja A\",\"address\":\"Centro\"}")
+                .andExpect(status().isCreated()), "branchId");
+        long branchB = id(send(post("/branches"), admin, "{\"name\":\"Sucursal Caja B\",\"address\":\"Sur\"}")
+                .andExpect(status().isCreated()), "branchId");
+        long categoryId = id(send(post("/categories"), admin, "{\"name\":\"Varios caja\"}")
+                .andExpect(status().isCreated()), "categoryId");
+        long bread = product(admin, "Pan caja", "1.00", "0", categoryId);
+        stockIn(admin, branchA, bread, 50);
+        stockIn(admin, branchB, bread, 50);
+
+        // Apertura.
+        mvc.perform(get("/cash-sessions/current").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNoContent());
+        send(post("/cash-sessions"), admin, "{\"branchId\":%d,\"openingAmount\":-1}".formatted(branchA))
+                .andExpect(status().isBadRequest());
+        long cashId = id(openCash(admin, branchA, "50")
+                .andExpect(jsonPath("$.status").value("ABIERTA"))
+                .andExpect(jsonPath("$.branchName").value("Sucursal Caja A"))
+                .andExpect(jsonPath("$.expectedCash").value(50.00)), "cashSessionId");
+        send(post("/cash-sessions"), admin, "{\"branchId\":%d,\"openingAmount\":0}".formatted(branchB))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(startsWith("Ya tiene una caja abierta en Sucursal Caja A")));
+
+        // Ventas: efectivo con cambio, tarjeta y credito con abono en efectivo.
+        sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":3}],
+                 "payments":[{"method":"EFECTIVO","amount":3.00}],"cashReceived":5}
+                """.formatted(branchA, bread)).andExpect(status().isCreated());
+        sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":2}],"payments":[{"method":"TARJETA","amount":2.00}]}
+                """.formatted(branchA, bread)).andExpect(status().isCreated());
+        long clientId = id(send(post("/clients"), admin, """
+                {"person":{"identification":"0107171717","firstName":"Ana","lastName":"Caja"},"creditLimit":10}
+                """).andExpect(status().isCreated()), "clientId");
+        sell(admin, """
+                {"branchId":%d,"clientId":%d,"lines":[{"productId":%d,"quantity":4}],
+                 "payments":[{"method":"EFECTIVO","amount":1.00}],"credit":true}
+                """.formatted(branchA, clientId, bread)).andExpect(status().isCreated());
+        // La caja esta en A: no se vende en B aunque el administrador pueda vender en cualquiera.
+        sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":1}],"payments":[{"method":"EFECTIVO","amount":1}]}
+                """.formatted(branchB, bread))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(startsWith("Su caja esta abierta en Sucursal Caja A")));
+
+        // Ingresos y retiros; no se retira mas de lo que hay.
+        send(post("/cash-sessions/" + cashId + "/movements"), admin, """
+                {"type":"INGRESO","amount":10,"reason":"Monedas para cambio"}
+                """).andExpect(status().isCreated());
+        send(post("/cash-sessions/" + cashId + "/movements"), admin, """
+                {"type":"RETIRO","amount":20,"reason":"Pago a proveedor de pan"}
+                """).andExpect(status().isCreated());
+        send(post("/cash-sessions/" + cashId + "/movements"), admin, """
+                {"type":"RETIRO","amount":1000,"reason":"Demasiado"}
+                """).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("No hay suficiente efectivo en caja: disponible $44.00"));
+
+        // Resumen: esperado = 50 + 4 (efectivo) + 10 - 20 = 44.
+        mvc.perform(get("/cash-sessions/current").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cashSessionId").value(cashId))
+                .andExpect(jsonPath("$.salesCount").value(3))
+                .andExpect(jsonPath("$.salesTotal").value(9.00))
+                .andExpect(jsonPath("$.cashSales").value(4.00))
+                .andExpect(jsonPath("$.cardSales").value(2.00))
+                .andExpect(jsonPath("$.creditSales").value(3.00))
+                .andExpect(jsonPath("$.cashIncome").value(10.00))
+                .andExpect(jsonPath("$.cashWithdrawals").value(20.00))
+                .andExpect(jsonPath("$.expectedCash").value(44.00))
+                .andExpect(jsonPath("$.movements.length()").value(2))
+                .andExpect(jsonPath("$.movements[1].reason").value("Pago a proveedor de pan"));
+
+        // Un vendedor no ve ni cierra la caja de otro, y solo abre caja en su sucursal.
+        send(post("/employees"), admin, """
+                {"person":{"identification":"0107272727","firstName":"Rita","lastName":"Mena"},
+                 "hireDate":"2026-12-01","status":"ACTIVO","branchId":%d,
+                 "username":"cajero5","password":"Cajero1234","roles":["VENDEDOR"]}
+                """.formatted(branchA)).andExpect(status().isCreated());
+        String seller = bearer(token("cajero5", "Cajero1234"));
+        mvc.perform(get("/cash-sessions/" + cashId).header(HttpHeaders.AUTHORIZATION, seller))
+                .andExpect(status().isForbidden());
+        send(post("/cash-sessions/" + cashId + "/close"), seller, "{\"countedCash\":44}")
+                .andExpect(status().isForbidden());
+        send(post("/cash-sessions"), seller, "{\"branchId\":%d,\"openingAmount\":0}".formatted(branchB))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Solo puede abrir caja en su sucursal (Sucursal Caja A)"));
+
+        // Cierre con faltante de 0.50.
+        send(post("/cash-sessions/" + cashId + "/close"), admin, """
+                {"countedCash":43.50,"notes":"Faltan 50 centavos"}
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CERRADA"))
+                .andExpect(jsonPath("$.expectedCash").value(44.00))
+                .andExpect(jsonPath("$.countedCash").value(43.50))
+                .andExpect(jsonPath("$.difference").value(-0.50))
+                .andExpect(jsonPath("$.closedBy").value("admin"));
+        send(post("/cash-sessions/" + cashId + "/close"), admin, "{\"countedCash\":44}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("La caja ya esta cerrada"));
+        sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":1}],"payments":[{"method":"EFECTIVO","amount":1}]}
+                """.formatted(branchA, bread))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Abra su caja antes de vender"));
+
+        // Historial: el administrador ve todas; el vendedor solo las suyas.
+        mvc.perform(get("/cash-sessions").param("branchId", String.valueOf(branchA))
+                .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].difference").value(-0.50));
+        mvc.perform(get("/cash-sessions").header(HttpHeaders.AUTHORIZATION, seller))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // Se puede abrir una caja nueva despues del cierre.
+        openCash(admin, branchB, "0");
+    }
+
     // ---- helpers ----
+
+    private ResultActions openCash(String auth, long branchId, String amount) throws Exception {
+        return send(post("/cash-sessions"), auth, "{\"branchId\":%d,\"openingAmount\":%s}".formatted(branchId, amount))
+                .andExpect(status().isCreated());
+    }
 
     private ResultActions sell(String auth, String body) throws Exception {
         return send(post("/sales"), auth, body);

@@ -1,6 +1,6 @@
 # Avance del proyecto
 
-Última actualización: 14 de diciembre de 2026.
+Última actualización: 15 de diciembre de 2026.
 
 El objetivo inmediato es un **MVP que permita hacer una venta real en una sucursal**
 (fases 0 a 2). La facturación electrónica del SRI y los reportes van en la fase 3,
@@ -88,7 +88,8 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 - [x] Empresa y sucursales (administrador).
 - [x] Empleados: listado, alta y edición en diálogo, restablecer contraseña y desactivar.
 - [x] Clientes: búsqueda paginada, alta y edición (Consumidor final protegido).
-- [x] Proveedores: listado con filtro, alta y edición.
+- [x] Proveedores: listado con filtro, alta y edición. Alerta con los datos que faltan
+      (RUC, contacto, teléfono) en los proveedores creados desde la importación de productos.
 - [x] Productos: búsqueda, filtro por categoría, formulario con precio final calculado
       e IVA por defecto de la empresa.
 - [x] Inventario: selector de sucursal, stock con alertas de mínimo, entradas y salidas
@@ -114,8 +115,12 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
     transacción.
   - Si el código de barras ya existe, actualiza el producto (las celdas vacías conservan el
     valor actual). Crea las categorías que falten. Acepta precio sin IVA o PVP con IVA.
-  - Columna `stock_inicial` opcional: se registra como entrada en la sucursal elegida.
-  - CSV con `,` o `;`, en UTF-8 o en la codificación de Excel en Windows. Máximo 5 MB y 5000 filas.
+  - Columna `stock_inicial` opcional: se registra como entrada en la sucursal elegida (se elige
+    sola si hay una sola sucursal).
+  - Si el proveedor no existe, se crea con RUC temporal (`PEND-...`) y queda pendiente completar
+    sus datos en Proveedores.
+  - CSV con `,` o `;`, en UTF-8 o en la codificación de Excel en Windows, aunque tenga líneas en
+    blanco antes de la cabecera. Máximo 5 MB y 5000 filas.
   - 8 pruebas nuevas (25 en total).
 - [x] Venta como una sola transacción (`POST /sales`): precios e IVA salen del catálogo,
       descuenta stock con su movimiento en el kardex ("Venta #N"), guarda los pagos y, si es a
@@ -133,7 +138,16 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 - [ ] Abonos de clientes a sus deudas.
 - [ ] Anular una venta (devolver el stock).
 - [ ] Elegir la cuenta bancaria de destino en transferencias (el backend ya la acepta).
-- [ ] Caja por turno: apertura, cierre y arqueo.
+- [x] Caja por turno (`/cash-sessions`, pantalla `/caja`, migración `V4`):
+  - Cada vendedor abre su propia caja en su sucursal con un fondo inicial; solo una abierta por usuario.
+  - Sin caja abierta no se vende, y se vende en la sucursal de la caja. Cada venta queda ligada a su caja.
+  - Ingresos y retiros de efectivo con motivo (no se retira más de lo que hay).
+  - Cierre con arqueo: esperado = fondo + ventas en efectivo + ingresos − retiros; el vendedor ve el
+    esperado, ingresa lo contado y se guarda la diferencia (sobrante o faltante) con observaciones.
+  - Resumen por forma de pago (efectivo, tarjeta, transferencia, QR y crédito).
+  - Historial: el administrador ve todas las cajas y puede cerrar la de otro usuario; el vendedor, las suyas.
+  - 1 prueba de integración nueva (29 en total).
+- [ ] Imprimir el cierre de caja en la impresora térmica.
 - [x] Ticket para impresora térmica de 58 u 80 mm, con el diálogo de impresión del navegador
       (sirve con cualquier impresora instalada en el sistema):
   - Encabezado con empresa, RUC, sucursal y teléfonos; productos, subtotales, IVA, pagos,

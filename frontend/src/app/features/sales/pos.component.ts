@@ -7,10 +7,11 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { Observable, catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MaterialModule } from 'src/app/material.module';
-import { AuthService } from 'src/app/core/auth/auth.service';
 import { errorMessage } from 'src/app/core/api/api-error';
 import { NotificationService } from 'src/app/services/notification.service';
-import { Branch, CompanyService } from '../company/company.service';
+import { RouterLink } from '@angular/router';
+import { CashService, CashSession } from '../cash/cash.service';
+import { OpenCashDialogComponent } from '../cash/open-cash-dialog.component';
 import { CONSUMIDOR_FINAL, Client, ClientService } from '../clients/client.service';
 import { ClientDialogComponent } from '../clients/client-dialog.component';
 import { Product, ProductService } from '../products/product.service';
@@ -18,7 +19,6 @@ import { CheckoutDialogComponent, CheckoutData } from './checkout-dialog.compone
 import { TicketSettingsDialogComponent } from './ticket/ticket-settings-dialog.component';
 import { Sale, cartTotals, fromCents } from './sale.service';
 
-const BRANCH_KEY = 'akira_branch';
 const CART_KEY = 'akira_cart';
 
 interface CartLine {
@@ -32,7 +32,7 @@ interface CartLine {
  */
 @Component({
   selector: 'app-pos',
-  imports: [ReactiveFormsModule, MaterialModule, TablerIconsModule, DecimalPipe],
+  imports: [ReactiveFormsModule, MaterialModule, TablerIconsModule, DecimalPipe, RouterLink],
   templateUrl: './pos.component.html',
   styles: [
     `
@@ -51,7 +51,6 @@ export class PosComponent {
   private readonly clients = inject(ClientService);
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(NotificationService);
-  private readonly auth = inject(AuthService);
 
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly clientInput = viewChild<ElementRef<HTMLInputElement>>('clientInput');
@@ -60,13 +59,10 @@ export class PosComponent {
   readonly columns = ['product', 'quantity', 'price', 'total', 'remove'];
   readonly fromCents = fromCents;
 
-  // Sucursal: un vendedor con sucursal asignada no puede cambiarla.
-  readonly fixedBranch = this.auth.session()?.branchId != null && !this.auth.hasAnyRole(['ADMINISTRADOR']);
-  readonly branches = signal<Branch[]>([]);
-  readonly branchId = signal<number | null>(this.initialBranch());
-  readonly branchName = computed(
-    () => this.branches().find((b) => b.branchId === this.branchId())?.name ?? this.auth.session()?.branchName ?? ''
-  );
+  // Caja del usuario: se vende en la sucursal donde esta abierta. undefined mientras carga.
+  private readonly cashService = inject(CashService);
+  readonly cash = signal<CashSession | null | undefined>(undefined);
+  readonly branchId = computed(() => this.cash()?.branchId ?? null);
 
   readonly search = new FormControl('', { nonNullable: true });
   readonly suggestions = toSignal(
@@ -91,14 +87,13 @@ export class PosComponent {
   );
 
   constructor() {
-    inject(CompanyService)
-      .branches()
-      .subscribe((list) => {
-        this.branches.set(list);
-        if (this.branchId() == null && list.length === 1) {
-          this.changeBranch(list[0].branchId);
-        }
-      });
+    this.cashService.current().subscribe({
+      next: (s) => this.cash.set(s),
+      error: (err) => {
+        this.cash.set(null);
+        this.notify.error(errorMessage(err, 'No se pudo consultar la caja'));
+      },
+    });
     // La venta en curso sobrevive a una recarga de la pagina.
     effect(() => localStorage.setItem(CART_KEY, JSON.stringify(this.cart())));
     setTimeout(() => this.focusSearch());
@@ -128,9 +123,16 @@ export class PosComponent {
       .subscribe(() => this.focusSearch());
   }
 
-  changeBranch(id: number): void {
-    this.branchId.set(id);
-    localStorage.setItem(BRANCH_KEY, String(id));
+  openCash(): void {
+    this.dialog
+      .open(OpenCashDialogComponent, { width: '440px', maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe((s?: CashSession) => {
+        if (s) {
+          this.cash.set(s);
+        }
+        this.focusSearch();
+      });
   }
 
   // ---- productos ----
@@ -264,7 +266,8 @@ export class PosComponent {
       return;
     }
     if (branchId == null) {
-      this.notify.error('Elija la sucursal');
+      this.notify.info('Abra su caja para cobrar');
+      this.openCash();
       return;
     }
     const data: CheckoutData = {
@@ -304,15 +307,6 @@ export class PosComponent {
 
   private focusSearch(): void {
     this.searchInput()?.nativeElement.focus();
-  }
-
-  private initialBranch(): number | null {
-    const session = this.auth.session();
-    if (this.fixedBranch || (session?.branchId != null && !localStorage.getItem(BRANCH_KEY))) {
-      return session!.branchId;
-    }
-    const saved = Number(localStorage.getItem(BRANCH_KEY));
-    return saved > 0 ? saved : session?.branchId ?? null;
   }
 
   private readCart(): CartLine[] {

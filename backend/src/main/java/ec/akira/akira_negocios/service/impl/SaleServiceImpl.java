@@ -28,6 +28,7 @@ import ec.akira.akira_negocios.model.dto.sale.SaleSummary;
 import ec.akira.akira_negocios.model.entity.BankAccount;
 import ec.akira.akira_negocios.model.entity.Branch;
 import ec.akira.akira_negocios.model.entity.Client;
+import ec.akira.akira_negocios.model.entity.CashSession;
 import ec.akira.akira_negocios.model.entity.ClientDebt;
 import ec.akira.akira_negocios.model.entity.Person;
 import ec.akira.akira_negocios.model.entity.Product;
@@ -36,18 +37,17 @@ import ec.akira.akira_negocios.model.entity.SaleDetail;
 import ec.akira.akira_negocios.model.entity.SalePayment;
 import ec.akira.akira_negocios.model.entity.User;
 import ec.akira.akira_negocios.model.enumEntity.PaymentMethodEnum;
-import ec.akira.akira_negocios.model.enumEntity.RolUserEnum;
 import ec.akira.akira_negocios.model.enumEntity.StatusClientDebEnum;
 import ec.akira.akira_negocios.model.enumEntity.StatusSaleEnum;
 import ec.akira.akira_negocios.model.enumEntity.TypeInventoryMovementEnum;
 import ec.akira.akira_negocios.repository.BankAccountRepo;
 import ec.akira.akira_negocios.repository.ClientDebtRepo;
 import ec.akira.akira_negocios.repository.ClientRepo;
-import ec.akira.akira_negocios.repository.EmployeeRepo;
 import ec.akira.akira_negocios.repository.ProductRepo;
 import ec.akira.akira_negocios.repository.SaleRepo;
 import ec.akira.akira_negocios.repository.UserRepo;
 import ec.akira.akira_negocios.service.BranchService;
+import ec.akira.akira_negocios.service.CashSessionService;
 import ec.akira.akira_negocios.service.InventoryService;
 import ec.akira.akira_negocios.service.SaleService;
 import lombok.RequiredArgsConstructor;
@@ -66,9 +66,10 @@ public class SaleServiceImpl implements SaleService {
     private final ClientDebtRepo clientDebtRepo;
     private final BankAccountRepo bankAccountRepo;
     private final UserRepo userRepo;
-    private final EmployeeRepo employeeRepo;
     private final BranchService branchService;
     private final InventoryService inventoryService;
+    private final CashSessionService cashSessionService;
+    private final SellerBranchPolicy branchPolicy;
 
     @Override
     @Transactional
@@ -76,7 +77,9 @@ public class SaleServiceImpl implements SaleService {
         User user = userRepo.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         Branch branch = branchService.requireActive(request.branchId());
-        checkBranchAllowed(user, branch);
+        branchPolicy.check(user, branch, "vender");
+        // Bloquea la caja del usuario: la venta y el cierre de caja no se cruzan.
+        CashSession cashSession = cashSessionService.requireOpenForSale(user, branch);
         Client client = resolveClient(request.clientId());
 
         Sale sale = new Sale();
@@ -84,6 +87,7 @@ public class SaleServiceImpl implements SaleService {
         sale.setBranch(branch);
         sale.setClient(client);
         sale.setUser(user);
+        sale.setCashSession(cashSession);
         sale.setRemarks(StringUtils.hasText(request.remarks()) ? request.remarks().trim() : null);
 
         // Lineas: el mismo producto en varias lineas se suma en una sola.
@@ -211,20 +215,6 @@ public class SaleServiceImpl implements SaleService {
         }
         return PageResponse.of(saleRepo.search(branchId, start.atStartOfDay(), end.plusDays(1).atStartOfDay(),
                 Pages.of(page, size, Sort.unsorted())), Function.identity());
-    }
-
-    /** Un vendedor solo vende en su sucursal; el administrador, en cualquiera. */
-    private void checkBranchAllowed(User user, Branch branch) {
-        boolean admin = user.getUserRoles().stream().anyMatch(r -> r.getRole() == RolUserEnum.ADMINISTRADOR);
-        if (admin) {
-            return;
-        }
-        employeeRepo.findFirstByPersonPersonId(user.getPerson().getPersonId())
-                .map(e -> e.getBranch())
-                .filter(own -> own != null && !own.getBranchId().equals(branch.getBranchId()))
-                .ifPresent(own -> {
-                    throw new BusinessException("Solo puede vender en su sucursal (" + own.getName() + ")");
-                });
     }
 
     private Client resolveClient(Long clientId) {

@@ -10,19 +10,22 @@
               <i-tabler name="printer" class="icon-20 d-flex"></i-tabler>
             </button>
           </div>
-          @if (fixedBranch) {
-          <span class="f-s-14 text-muted">Sucursal: <strong>{{ branchName() }}</strong></span>
-          } @else {
-          <mat-form-field appearance="outline" color="primary" class="hide-hint" subscriptSizing="dynamic">
-            <mat-label>Sucursal</mat-label>
-            <mat-select [value]="branchId()" (selectionChange)="changeBranch($event.value)">
-              @for (b of branches(); track b.branchId) {
-              <mat-option [value]="b.branchId">{{ b.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+          @if (cash(); as c) {
+          <span class="f-s-14 text-muted">
+            Caja abierta en <strong>{{ c.branchName }}</strong> · <a routerLink="/caja">Ver caja</a>
+          </span>
           }
         </div>
+        @if (cash() === null) {
+        <div class="bg-light-warning rounded p-16 m-b-16 d-flex align-items-center justify-content-between gap-12 flex-wrap">
+          <div class="d-flex align-items-center gap-12">
+            <i-tabler name="alert-triangle" class="icon-20 d-flex text-warning"></i-tabler>
+            <span class="f-s-14"><strong>Abra su caja para vender.</strong> Puede armar la venta, pero para cobrar
+              necesita una caja abierta.</span>
+          </div>
+          <button mat-flat-button color="primary" (click)="openCash()">Abrir caja</button>
+        </div>
+        }
 
         <mat-form-field appearance="outline" class="w-100" color="primary">
           <mat-label>Codigo de barras o nombre del producto</mat-label>

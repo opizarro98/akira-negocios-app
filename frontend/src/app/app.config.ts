@@ -7,6 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import {
   IconAlertTriangle,
   IconBuildingStore,
+  IconCash,
   IconBuildingWarehouse,
   IconCategory,
   IconEdit,
@@ -55,6 +56,7 @@ export const appConfig: ApplicationConfig = {
       TablerIconsModule.pick({
         IconAlertTriangle,
         IconBuildingStore,
+        IconCash,
         IconBuildingWarehouse,
         IconCategory,
         IconEdit,

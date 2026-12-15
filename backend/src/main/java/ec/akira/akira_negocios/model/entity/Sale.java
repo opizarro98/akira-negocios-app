@@ -77,4 +77,9 @@ public class Sale extends Auditable {
     @Column(name = "cash_received", precision = 12, scale = 2)
     @Comment("Efectivo entregado por el cliente")
     private BigDecimal cashReceived;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cash_session_id")
+    @Comment("Turno de caja con el que se cobro la venta")
+    private CashSession cashSession;
 }
