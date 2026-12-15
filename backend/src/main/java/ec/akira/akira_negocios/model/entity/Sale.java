@@ -70,7 +70,11 @@ public class Sale extends Auditable {
     private Branch branch;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "employee_id", nullable = false)
-    @Comment("Vendedor que registro la venta")
-    private Employee employee;
+    @JoinColumn(name = "user_id", nullable = false)
+    @Comment("Usuario que registro la venta")
+    private User user;
+
+    @Column(name = "cash_received", precision = 12, scale = 2)
+    @Comment("Efectivo entregado por el cliente")
+    private BigDecimal cashReceived;
 }

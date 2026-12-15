@@ -8,6 +8,10 @@ export const navItems: NavItem[] = [
   { navCap: 'Inicio' },
   { displayName: 'Inicio', iconName: 'home', route: '/inicio' },
 
+  { navCap: 'Ventas', roles: ['ADMINISTRADOR', 'VENDEDOR'] },
+  { displayName: 'Vender', iconName: 'shopping-cart', route: '/vender', roles: ['ADMINISTRADOR', 'VENDEDOR'] },
+  { displayName: 'Ventas', iconName: 'receipt', route: '/ventas', roles: ['ADMINISTRADOR', 'VENDEDOR'] },
+
   { navCap: 'Catalogo' },
   { displayName: 'Productos', iconName: 'package', route: '/productos' },
   { displayName: 'Categorias', iconName: 'category', route: '/categorias' },

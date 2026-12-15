@@ -1,0 +1,131 @@
+@if (done(); as sale) {
+<!-- Venta registrada -->
+<h2 mat-dialog-title>Venta #{{ sale.saleId }} registrada</h2>
+<mat-dialog-content>
+  <div class="text-center p-y-16">
+    @if (sale.change != null && sale.change > 0) {
+    <div class="f-s-16">Cambio</div>
+    <div class="change">${{ sale.change | number: '1.2-2' }}</div>
+    <div class="f-s-14 text-muted m-t-8">
+      Recibido ${{ sale.cashReceived | number: '1.2-2' }} · Total ${{ sale.total | number: '1.2-2' }}
+    </div>
+    } @else {
+    <div class="f-s-16">Total cobrado</div>
+    <div class="big">${{ sale.total | number: '1.2-2' }}</div>
+    }
+    @if (sale.creditAmount) {
+    <p class="f-s-14 m-t-16">
+      A credito: <strong>${{ sale.creditAmount | number: '1.2-2' }}</strong>, vence el {{ sale.dueDate }}
+    </p>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-flat-button color="primary" cdkFocusInitial (click)="finish()">Nueva venta (Enter)</button>
+</mat-dialog-actions>
+} @else {
+<!-- Cobro -->
+<h2 mat-dialog-title>Cobrar</h2>
+<mat-dialog-content>
+  <div class="d-flex justify-content-between align-items-end m-b-16">
+    <div class="f-s-14">
+      {{ data.client ? data.client.person.firstName + ' ' + data.client.person.lastName : 'Consumidor final' }}
+    </div>
+    <div class="big">${{ fromCents(total) | number: '1.2-2' }}</div>
+  </div>
+
+  @if (payments().length === 1) {
+  <mat-button-toggle-group class="m-b-16 w-100" [value]="payments()[0].method"
+    (change)="setMethod($event.value)">
+    @for (m of methods; track m) {
+    <mat-button-toggle class="flex-1" [value]="m">{{ labels[m] }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+  @if (credit()) {
+  <mat-form-field appearance="outline" class="w-100" color="primary">
+    <mat-label>Abono inicial ({{ labels[payments()[0].method] }})</mat-label>
+    <input matInput inputmode="decimal" [value]="payments()[0].text" (input)="setRowAmount(0, $any($event.target).value)"
+      placeholder="0.00" autocomplete="off" />
+  </mat-form-field>
+  }
+  } @else {
+  @for (row of payments(); track $index; let i = $index) {
+  <div class="pay-row">
+    <mat-form-field appearance="outline" color="primary" subscriptSizing="dynamic">
+      <mat-label>Metodo</mat-label>
+      <mat-select [value]="row.method" (selectionChange)="setRowMethod(i, $event.value)">
+        @for (m of methods; track m) { <mat-option [value]="m">{{ labels[m] }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" color="primary" subscriptSizing="dynamic">
+      <mat-label>Monto</mat-label>
+      <input matInput inputmode="decimal" [value]="row.text" (input)="setRowAmount(i, $any($event.target).value)"
+        autocomplete="off" />
+    </mat-form-field>
+    <button mat-icon-button (click)="removeRow(i)" aria-label="Quitar pago">
+      <i-tabler name="x" class="icon-18 d-flex"></i-tabler>
+    </button>
+  </div>
+  }
+  <div class="d-flex justify-content-between f-s-14 m-y-8">
+    <span>Pagado ${{ fromCents(paid()) | number: '1.2-2' }}</span>
+    <span [class.text-error]="remaining() !== 0">
+      {{ remaining() >= 0 ? 'Falta' : 'Sobra' }} ${{ fromCents(remaining() < 0 ? -remaining() : remaining()) | number: '1.2-2' }}
+    </span>
+  </div>
+  }
+
+  @if (cash() > 0) {
+  <mat-form-field appearance="outline" class="w-100 m-t-8" color="primary">
+    <mat-label>Efectivo recibido</mat-label>
+    <span matTextPrefix>$&nbsp;</span>
+    <input #receivedInput matInput inputmode="decimal" autocomplete="off" [value]="receivedText()"
+      (input)="receivedText.set($any($event.target).value)" placeholder="{{ fromCents(cash()) | number: '1.2-2' }}" />
+    <mat-hint>Vacio = pago exacto</mat-hint>
+  </mat-form-field>
+  <div class="d-flex gap-8 flex-wrap m-b-8">
+    <button mat-stroked-button type="button" (click)="setReceived(cash())">Exacto</button>
+    @for (bill of quickCash(); track bill) {
+    <button mat-stroked-button type="button" (click)="setReceived(bill)">${{ fromCents(bill) }}</button>
+    }
+  </div>
+  @if (change() != null && change()! >= 0) {
+  <div class="d-flex justify-content-between align-items-end m-b-8">
+    <span class="f-s-16">Cambio</span>
+    <span class="change">${{ fromCents(change()!) | number: '1.2-2' }}</span>
+  </div>
+  }
+  }
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-8 m-t-8">
+    <button mat-button color="primary" type="button" (click)="split()">+ Dividir pago</button>
+    <mat-checkbox [checked]="credit()" (change)="toggleCredit($event.checked)" [disabled]="isConsumidorFinal">
+      Venta a credito
+    </mat-checkbox>
+  </div>
+  @if (isConsumidorFinal) {
+  <div class="f-s-12 text-muted text-right">Para vender a credito, elija un cliente (F4).</div>
+  }
+  @if (credit()) {
+  <div class="d-flex align-items-center justify-content-between gap-12 m-t-8">
+    <span class="f-s-14">A credito: <strong>${{ fromCents(remaining() > 0 ? remaining() : 0) | number: '1.2-2' }}</strong></span>
+    <mat-form-field appearance="outline" color="primary" subscriptSizing="dynamic" style="width: 140px">
+      <mat-label>Dias de plazo</mat-label>
+      <input matInput type="number" min="1" max="365" [value]="creditDays()"
+        (input)="creditDays.set(+$any($event.target).value || 30)" />
+    </mat-form-field>
+  </div>
+  }
+
+  @if (problem(); as p) {
+  <p class="text-error f-s-13 m-t-12 m-b-0">{{ p }}</p>
+  }
+  @if (saving()) { <mat-progress-bar mode="indeterminate" class="m-t-12"></mat-progress-bar> }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close [disabled]="saving()">Volver (Esc)</button>
+  <button mat-flat-button color="primary" type="button" [disabled]="!!problem() || saving()" (click)="confirm()">
+    Confirmar venta (Enter)
+  </button>
+</mat-dialog-actions>
+}

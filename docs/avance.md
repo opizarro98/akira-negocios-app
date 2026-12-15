@@ -117,11 +117,22 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
   - Columna `stock_inicial` opcional: se registra como entrada en la sucursal elegida.
   - CSV con `,` o `;`, en UTF-8 o en la codificación de Excel en Windows. Máximo 5 MB y 5000 filas.
   - 8 pruebas nuevas (25 en total).
-- [ ] Venta como una sola transacción: descuenta stock, registra el movimiento, los pagos y,
-      si es a crédito, la deuda del cliente.
-- [ ] Pantalla de venta rápida: búsqueda, lector de código de barras y atajos de teclado.
-- [ ] Pagos mixtos: efectivo, tarjeta, transferencia y QR.
-- [ ] Ventas a crédito y abonos de clientes.
+- [x] Venta como una sola transacción (`POST /sales`): precios e IVA salen del catálogo,
+      descuenta stock con su movimiento en el kardex ("Venta #N"), guarda los pagos y, si es a
+      crédito, la deuda del cliente. Si algo falla (por ejemplo, stock insuficiente) no se guarda nada.
+- [x] Migración `V3`: la venta queda a nombre del usuario (como los movimientos) y guarda el
+      efectivo recibido para calcular el cambio.
+- [x] Pantalla de venta rápida (`/vender`): lector de código de barras, búsqueda por nombre,
+      "3*codigo" para varias unidades, cliente por cédula/RUC o alta rápida, y atajos
+      F2 (producto), F4 (cliente) y F12 (cobrar). La venta en curso sobrevive a una recarga.
+- [x] Cobro: efectivo con billetes sugeridos y cambio, pagos mixtos (efectivo, tarjeta,
+      transferencia y QR) y venta a crédito con abono inicial, plazo y cupo del cliente.
+- [x] Listado de ventas por sucursal y fechas (`/ventas`) con el detalle de cada venta.
+- [x] Un vendedor solo vende en su sucursal; el bodeguero no vende. 1 prueba de integración
+      nueva que recorre todo el flujo (26 en total).
+- [ ] Abonos de clientes a sus deudas.
+- [ ] Anular una venta (devolver el stock).
+- [ ] Elegir la cuenta bancaria de destino en transferencias (el backend ya la acepta).
 - [ ] Caja por turno: apertura, cierre y arqueo.
 - [ ] Ticket para impresora térmica.
 

@@ -59,7 +59,13 @@ public class InventoryServiceImpl implements InventoryService {
         }
         User user = userRepo.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        return toMovement(move(branch, product, user, request.type(), request.quantity(), request.reason().trim()));
+    }
 
+    @Override
+    @Transactional
+    public InventoryMovement move(Branch branch, Product product, User user, TypeInventoryMovementEnum type,
+            int quantity, String reason) {
         BranchProduct bp = branchProductRepo.findForUpdate(product.getProductId(), branch.getBranchId())
                 .orElseGet(() -> {
                     BranchProduct created = new BranchProduct();
@@ -69,9 +75,9 @@ public class InventoryServiceImpl implements InventoryService {
                     return created;
                 });
 
-        int newStock = request.type() == TypeInventoryMovementEnum.ENTRADA
-                ? bp.getStock() + request.quantity()
-                : bp.getStock() - request.quantity();
+        int newStock = type == TypeInventoryMovementEnum.ENTRADA
+                ? bp.getStock() + quantity
+                : bp.getStock() - quantity;
         if (newStock < 0) {
             throw new BusinessException("Stock insuficiente: hay " + bp.getStock() + " unidades de "
                     + product.getName() + " en " + branch.getName());
@@ -83,12 +89,12 @@ public class InventoryServiceImpl implements InventoryService {
         movement.setBranch(branch);
         movement.setProduct(product);
         movement.setUser(user);
-        movement.setType(request.type());
-        movement.setQuantity(request.quantity());
+        movement.setType(type);
+        movement.setQuantity(quantity);
         movement.setStockAfter(newStock);
-        movement.setReason(request.reason().trim());
+        movement.setReason(reason);
         movement.setDate(LocalDateTime.now());
-        return toMovement(movementRepo.save(movement));
+        return movementRepo.save(movement);
     }
 
     @Override
