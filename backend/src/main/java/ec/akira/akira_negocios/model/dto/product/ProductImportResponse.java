@@ -15,6 +15,7 @@ public record ProductImportResponse(
         int withErrors,
         int stockLoaded,
         List<String> newCategories,
+        List<String> newSuppliers,
         List<String> ignoredColumns,
         List<ProductImportRow> rows) {
 }

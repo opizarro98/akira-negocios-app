@@ -48,6 +48,7 @@ import ec.akira.akira_negocios.service.BranchService;
 import ec.akira.akira_negocios.service.InventoryService;
 import ec.akira.akira_negocios.service.ProductImportService;
 import ec.akira.akira_negocios.service.ProductService;
+import ec.akira.akira_negocios.service.SupplierService;
 import ec.akira.akira_negocios.util.TabularFileReader;
 import ec.akira.akira_negocios.util.TabularFileReader.SheetRow;
 import ec.akira.akira_negocios.util.TabularFileReader.Table;
@@ -77,8 +78,8 @@ public class ProductImportServiceImpl implements ProductImportService {
         NAME("nombre", "Obligatorio. Nombre del producto (maximo 150 caracteres).", "producto", "name"),
         DESCRIPTION("descripcion", "Opcional.", "description"),
         CATEGORY("categoria", "Obligatorio. Si la categoria no existe, se crea.", "category"),
-        SUPPLIER("proveedor", "Opcional. Nombre de la empresa o RUC/cedula de un proveedor ya registrado.",
-                "supplier"),
+        SUPPLIER("proveedor", "Opcional. Nombre de la empresa o RUC/cedula del proveedor. Si el nombre no "
+                + "existe, se crea el proveedor y queda pendiente completar sus datos en Proveedores.", "supplier"),
         PURCHASE_PRICE("precio_compra", "Opcional. Costo del producto.", "costo", "preciodecompra"),
         RETAIL_PRICE("precio_venta", "Precio de venta SIN IVA. Llene este o pvp.", "preciodeventa",
                 "preciosiniva", "precio"),
@@ -122,6 +123,7 @@ public class ProductImportServiceImpl implements ProductImportService {
     private final SupplierRepo supplierRepo;
     private final CompanyRepo companyRepo;
     private final ProductService productService;
+    private final SupplierService supplierService;
     private final InventoryService inventoryService;
     private final BranchService branchService;
     private final Validator validator;
@@ -135,6 +137,8 @@ public class ProductImportServiceImpl implements ProductImportService {
         String name;
         String categoryName;
         Long categoryId;
+        /** Clave del proveedor que se creara al guardar (null si ya existe o no se indico). */
+        String newSupplierKey;
         Long existingId;
         boolean reactivate;
         Integer initialStock;
@@ -189,9 +193,14 @@ public class ProductImportServiceImpl implements ProductImportService {
         }
 
         List<ProductImportRow> rows = plans.stream().map(this::toRow).toList();
+        // Solo los proveedores de filas validas: los de filas con error no se crean.
+        List<String> newSuppliers = plans.stream()
+                .filter(p -> p.errors.isEmpty() && p.newSupplierKey != null)
+                .map(p -> ctx.newSuppliers.get(p.newSupplierKey))
+                .distinct().toList();
         int withErrors = (int) plans.stream().filter(p -> !p.errors.isEmpty()).count();
         return new ProductImportResponse(apply, plans.size(), created, updated, withErrors, stockLoaded,
-                List.copyOf(ctx.newCategories.values()), ignored, rows);
+                List.copyOf(ctx.newCategories.values()), newSuppliers, ignored, rows);
     }
 
     /** Estado compartido entre filas: busquedas ya hechas y duplicados dentro del archivo. */
@@ -200,6 +209,9 @@ public class ProductImportServiceImpl implements ProductImportService {
         final Map<String, String> newCategories = new java.util.LinkedHashMap<>();
         final Map<String, Long> createdCategoryIds = new HashMap<>();
         final Map<String, Object> suppliers = new HashMap<>();
+        /** Proveedores que no existen: clave en minusculas -> nombre como aparece la primera vez. */
+        final Map<String, String> newSuppliers = new HashMap<>();
+        final Map<String, Long> createdSupplierIds = new HashMap<>();
         final Map<String, Integer> barcodes = new HashMap<>();
         final Map<String, Integer> names = new HashMap<>();
     }
@@ -308,7 +320,7 @@ public class ProductImportServiceImpl implements ProductImportService {
             if (p.initialStock < 0 || p.initialStock > MAX_QUANTITY) {
                 p.errors.add("stock_inicial: debe estar entre 0 y " + MAX_QUANTITY);
             } else if (p.initialStock > 0 && !hasBranch) {
-                p.errors.add("stock_inicial: elija la sucursal donde se cargara el stock");
+                p.errors.add("stock_inicial: elija la sucursal en \"Cargar la columna stock_inicial en\" o deje la columna vacia");
             }
         }
 
@@ -362,12 +374,20 @@ public class ProductImportServiceImpl implements ProductImportService {
         }
     }
 
-    /** Proveedor por RUC/cedula o por nombre exacto de la empresa. */
+    /** Marca de un proveedor que no existe y se creara con datos pendientes. */
+    private record PendingSupplier(String name) {
+    }
+
+    /**
+     * Proveedor por RUC/cedula o por nombre exacto de la empresa. Si el nombre no existe, el
+     * proveedor se crea al guardar (ver save) y la fila devuelve null como id por ahora.
+     */
     private Long resolveSupplier(String value, Plan p, Context ctx) {
         if (value == null) {
             return null;
         }
-        Object result = ctx.suppliers.computeIfAbsent(value.toLowerCase(Locale.ROOT), k -> {
+        String key = value.toLowerCase(Locale.ROOT);
+        Object result = ctx.suppliers.computeIfAbsent(key, k -> {
             Optional<Supplier> byId = supplierRepo.findFirstByPersonIdentification(value);
             if (byId.isPresent()) {
                 return byId.get().getSupplierId();
@@ -376,11 +396,26 @@ public class ProductImportServiceImpl implements ProductImportService {
             if (byName.size() == 1) {
                 return byName.get(0).getSupplierId();
             }
-            return byName.isEmpty() ? "proveedor: no existe un proveedor \"" + value + "\""
-                    : "proveedor: hay varios proveedores \"" + value + "\"; use su RUC o cedula";
+            if (byName.size() > 1) {
+                return "proveedor: hay varios proveedores \"" + value + "\"; use su RUC o cedula";
+            }
+            if (value.matches("\\d+")) {
+                // Parece un RUC o cedula: sin nombre de empresa no se puede crear el proveedor.
+                return "proveedor: no existe un proveedor con RUC o cedula " + value;
+            }
+            if (value.length() > 150) {
+                return "proveedor: maximo 150 caracteres";
+            }
+            return new PendingSupplier(value);
         });
         if (result instanceof Long id) {
             return id;
+        }
+        if (result instanceof PendingSupplier pending) {
+            ctx.newSuppliers.putIfAbsent(key, pending.name());
+            p.newSupplierKey = key;
+            p.notes.add("Se creara el proveedor \"" + pending.name() + "\"; complete sus datos en Proveedores");
+            return null;
         }
         p.errors.add((String) result);
         return null;
@@ -397,9 +432,14 @@ public class ProductImportServiceImpl implements ProductImportService {
             });
         }
         ProductRequest r = p.request;
+        Long supplierId = r.supplierId();
+        if (p.newSupplierKey != null) {
+            supplierId = ctx.createdSupplierIds.computeIfAbsent(p.newSupplierKey,
+                    k -> supplierService.createPending(ctx.newSuppliers.get(k)));
+        }
         ProductRequest request = new ProductRequest(r.name(), r.description(), r.purchasePrice(), r.retailPrice(),
                 r.wholesalePrice(), r.taxRate(), r.expirationDate(), r.image(), r.barcode(), r.type(),
-                r.minimumStock(), categoryId, r.supplierId());
+                r.minimumStock(), categoryId, supplierId);
 
         ProductResponse saved;
         if (p.existingId == null) {

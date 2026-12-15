@@ -74,6 +74,8 @@ export interface ProductImportResult {
   withErrors: number;
   stockLoaded: number;
   newCategories: string[];
+  /** Proveedores que no existian: se crean con datos pendientes de completar. */
+  newSuppliers: string[];
   ignoredColumns: string[];
   rows: ProductImportRow[];
 }

@@ -5,6 +5,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import {
+  IconAlertTriangle,
   IconBuildingStore,
   IconBuildingWarehouse,
   IconCategory,
@@ -52,6 +53,7 @@ export const appConfig: ApplicationConfig = {
       MaterialModule,
       // Solo los iconos que se usan; al agregar uno nuevo, importarlo aqui.
       TablerIconsModule.pick({
+        IconAlertTriangle,
         IconBuildingStore,
         IconBuildingWarehouse,
         IconCategory,

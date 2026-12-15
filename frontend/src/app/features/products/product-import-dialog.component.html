@@ -58,6 +58,12 @@
   @if (p.newCategories.length) {
   <p class="f-s-13 m-y-4">Se crearan las categorias: <strong>{{ p.newCategories.join(', ') }}</strong></p>
   }
+  @if (p.newSuppliers.length) {
+  <p class="f-s-13 m-y-4">
+    {{ p.applied ? 'Se crearon' : 'Se crearan' }} los proveedores: <strong>{{ p.newSuppliers.join(', ') }}</strong>.
+    <span class="text-warning">Complete sus datos (RUC, contacto y telefono) en Proveedores.</span>
+  </p>
+  }
   @if (p.ignoredColumns.length) {
   <p class="f-s-13 m-y-4 text-muted">Columnas que no se usan: {{ p.ignoredColumns.join(', ') }}</p>
   }

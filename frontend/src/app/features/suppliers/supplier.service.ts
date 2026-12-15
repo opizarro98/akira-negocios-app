@@ -11,6 +11,15 @@ export interface Supplier {
   creditDays: number;
   active: boolean;
   person: PersonResponse;
+  /** Datos que faltan completar (por ejemplo, proveedores creados al importar productos). */
+  missingData: string[];
+}
+
+/** Prefijo de la identificacion temporal de un proveedor con datos pendientes. */
+export const PENDING_IDENTIFICATION_PREFIX = 'PEND-';
+
+export function hasTemporaryIdentification(supplier: Supplier): boolean {
+  return supplier.person.identification.toUpperCase().startsWith(PENDING_IDENTIFICATION_PREFIX);
 }
 
 export interface SupplierRequest {

@@ -30,14 +30,37 @@ import { SupplierDialogComponent } from './supplier-dialog.component';
           <mat-label>Filtrar por empresa, RUC o contacto</mat-label>
           <input matInput (input)="filter.set($any($event.target).value)" autocomplete="off" />
         </mat-form-field>
+        @if (incomplete().length) {
+        <div class="bg-light-warning rounded p-16 m-b-16 d-flex align-items-center gap-12 flex-wrap">
+          <i-tabler name="alert-triangle" class="icon-20 d-flex text-warning"></i-tabler>
+          <div class="f-s-14 flex-1">
+            <strong>{{ incomplete().length }} {{ incomplete().length === 1 ? 'proveedor tiene' : 'proveedores tienen' }}
+              datos incompletos.</strong>
+            Se crearon al importar productos o les falta informacion de contacto. Complete sus datos con el boton editar.
+          </div>
+          <mat-slide-toggle [checked]="onlyIncomplete()" (change)="onlyIncomplete.set($event.checked)">
+            Ver solo incompletos
+          </mat-slide-toggle>
+        </div>
+        }
         @if (loading()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
         <div class="table-responsive">
           <table mat-table [dataSource]="filtered()" class="w-100">
             <ng-container matColumnDef="company">
               <th mat-header-cell *matHeaderCellDef>Empresa</th>
               <td mat-cell *matCellDef="let s">
-                {{ s.companyName }}
+                <div class="d-flex align-items-center gap-8">
+                  {{ s.companyName }}
+                  @if (s.missingData.length) {
+                  <i-tabler name="alert-triangle" class="icon-18 d-flex text-warning"
+                    [matTooltip]="'Faltan: ' + s.missingData.join(', ')"></i-tabler>
+                  }
+                </div>
+                @if (s.missingData.length) {
+                <div class="f-s-12 text-warning">Faltan: {{ s.missingData.join(', ') }}</div>
+                } @else {
                 <div class="f-s-12 text-muted">{{ s.person.identification }}</div>
+                }
               </td>
             </ng-container>
             <ng-container matColumnDef="contact">
@@ -59,7 +82,7 @@ import { SupplierDialogComponent } from './supplier-dialog.component';
               <th mat-header-cell *matHeaderCellDef class="text-right">Acciones</th>
               <td mat-cell *matCellDef="let s" class="text-right">
                 @if (canEdit) {
-                <button mat-icon-button matTooltip="Editar" (click)="open(s)">
+                <button mat-icon-button [matTooltip]="s.missingData.length ? 'Completar datos' : 'Editar'" (click)="open(s)">
                   <i-tabler name="edit" class="icon-18 d-flex"></i-tabler>
                 </button>
                 @if (s.active) {
@@ -96,13 +119,18 @@ export class SuppliersComponent implements OnInit {
   readonly filter = signal('');
   readonly includeInactive = signal(false);
   readonly loading = signal(false);
+  readonly onlyIncomplete = signal(false);
+
+  /** Proveedores activos con datos pendientes de completar. */
+  readonly incomplete = computed(() => this.suppliers().filter((s) => s.active && s.missingData.length));
 
   readonly filtered = computed(() => {
     const term = this.filter().trim().toLowerCase();
+    const base = this.onlyIncomplete() ? this.incomplete() : this.suppliers();
     if (!term) {
-      return this.suppliers();
+      return base;
     }
-    return this.suppliers().filter((s) =>
+    return base.filter((s) =>
       [s.companyName, s.person.identification, fullName(s.person)].some((v) => v.toLowerCase().includes(term))
     );
   });
@@ -116,6 +144,9 @@ export class SuppliersComponent implements OnInit {
     this.service.findAll(this.includeInactive()).subscribe({
       next: (data) => {
         this.suppliers.set(data);
+        if (!data.some((s) => s.active && s.missingData.length)) {
+          this.onlyIncomplete.set(false);
+        }
         this.loading.set(false);
       },
       error: (err) => {

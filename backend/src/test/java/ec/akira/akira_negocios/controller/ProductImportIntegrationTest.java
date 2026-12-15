@@ -94,6 +94,7 @@ class ProductImportIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.withErrors").value(3))
                 .andExpect(jsonPath("$.stockLoaded").value(2))
                 .andExpect(jsonPath("$.newCategories[0]").value("Panaderia Nueva"))
+                .andExpect(jsonPath("$.newSuppliers.length()").value(0))
                 .andExpect(jsonPath("$.ignoredColumns[0]").value("columnaextra"))
                 .andExpect(jsonPath("$.rows[0].action").value("ACTUALIZAR"))
                 .andExpect(jsonPath("$.rows[0].retailPriceWithTax").value(1.38))
@@ -101,7 +102,9 @@ class ProductImportIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.rows[3].errors[0]").value("codigo_barras: repetido, ya aparece en la fila 3"))
                 .andExpect(jsonPath("$.rows[4].errors[0]").value(
                         "precio_venta: indique precio_venta (sin IVA) o pvp (con IVA)"))
-                .andExpect(jsonPath("$.rows[5].errors.length()").value(2));
+                .andExpect(jsonPath("$.rows[5].errors.length()").value(1))
+                .andExpect(jsonPath("$.rows[5].notes[0]").value(
+                        "Se creara el proveedor \"Nadie\"; complete sus datos en Proveedores"));
         assertThat(productRepo.count()).isEqualTo(1);
         assertThat(categoryRepo.findByNameIgnoreCase("Panaderia Nueva")).isEmpty();
 
@@ -144,12 +147,68 @@ class ProductImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void unknownSupplierIsCreatedPendingAndCanBeCompleted() throws Exception {
+        String admin = adminAuth();
+        String csv = """
+                nombre;categoria;proveedor;precio_venta;iva
+                Atun lata;Enlatados;Pesquera Nueva;1.40;15
+                Sardinas;Enlatados;pesquera nueva;1.65;15
+                Ruc desconocido;Enlatados;0109876543001;1.00;15
+                """;
+
+        upload(admin, csv, null, true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.newSuppliers.length()").value(1))
+                .andExpect(jsonPath("$.newSuppliers[0]").value("Pesquera Nueva"))
+                .andExpect(jsonPath("$.rows[0].action").value("CREAR"))
+                .andExpect(jsonPath("$.rows[2].errors[0]")
+                        .value("proveedor: no existe un proveedor con RUC o cedula 0109876543001"));
+
+        upload(admin, csv, null, false).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(2));
+
+        // Un solo proveedor para las dos filas, con los datos pendientes senalados.
+        String list = mvc.perform(get("/suppliers").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode pending = null;
+        for (JsonNode s : objectMapper.readTree(list)) {
+            if (s.get("companyName").asText().equals("Pesquera Nueva")) {
+                assertThat(pending).as("proveedor duplicado").isNull();
+                pending = s;
+            }
+        }
+        assertThat(pending).isNotNull();
+        assertThat(pending.get("person").get("identification").asText()).startsWith("PEND-");
+        assertThat(pending.get("missingData").toString())
+                .isEqualTo("[\"RUC o cedula\",\"Nombre del contacto\",\"Telefono\"]");
+        long supplierId = pending.get("supplierId").asLong();
+
+        // No se acepta otra identificacion temporal; la real si reemplaza a la temporal.
+        send(put("/suppliers/" + supplierId), admin, """
+                {"person":{"identification":"PEND-123","firstName":"Luis","lastName":"Mora"},
+                 "companyName":"Pesquera Nueva","creditDays":0}
+                """).andExpect(status().isUnprocessableEntity());
+        send(put("/suppliers/" + supplierId), admin, """
+                {"person":{"identification":"0107777777001","firstName":"Luis","lastName":"Mora",
+                 "mobilePhone":"0991234567"},
+                 "companyName":"Pesquera Nueva","creditDays":30}
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.person.identification").value("0107777777001"))
+                .andExpect(jsonPath("$.missingData.length()").value(0));
+
+        // Una vez completa, la identificacion ya no se puede cambiar.
+        send(put("/suppliers/" + supplierId), admin, """
+                {"person":{"identification":"0106666666001","firstName":"Luis","lastName":"Mora"},
+                 "companyName":"Pesquera Nueva","creditDays":30}
+                """).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
     void stockWithoutBranchAndMissingColumnsAreReported() throws Exception {
         String admin = adminAuth();
         upload(admin, "nombre,categoria,precio_venta,iva,stock_inicial\nAgua,Bebidas,0.40,15,12\n", null, true)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rows[0].errors[0]")
-                        .value("stock_inicial: elija la sucursal donde se cargara el stock"));
+                        .value("stock_inicial: elija la sucursal en \"Cargar la columna stock_inicial en\" o deje la columna vacia"));
         upload(admin, "nombre,precio_venta\nAgua,0.40\n", null, true)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith(

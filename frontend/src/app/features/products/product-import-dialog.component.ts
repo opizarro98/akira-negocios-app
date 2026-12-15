@@ -76,6 +76,9 @@ export class ProductImportDialogComponent {
         const saved = Number(localStorage.getItem(BRANCH_KEY));
         if (list.some((b) => b.branchId === saved)) {
           this.branchId.set(saved);
+        } else if (list.length === 1) {
+          // Con una sola sucursal no hay nada que elegir: el stock_inicial va ahi.
+          this.branchId.set(list[0].branchId);
         }
       });
   }
