@@ -5,5 +5,5 @@ export const environment = {
    * al backend con proxy.conf.js. En produccion, sirve el frontend y el backend
    * bajo el mismo dominio (o cambia este valor por la URL completa del backend).
    */
-  apiUrl: '/api',
+  apiUrl: 'http://localhost:8080/api',
 };
