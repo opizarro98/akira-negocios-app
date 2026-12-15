@@ -27,7 +27,7 @@ docker compose up -d db
 
 # 3. Backend: terminal 1
 cd backend
-set -a; source ../.env; set +a
+# (el backend lee ../.env automaticamente)
 ./mvnw spring-boot:run
 
 # 4. Frontend: terminal 2

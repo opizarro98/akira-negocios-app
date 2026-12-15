@@ -13,7 +13,7 @@ Los pasos completos (base de datos, variables de entorno y frontend) están en e
 
 ```bash
 docker compose -f ../docker-compose.yml up -d db
-set -a; source ../.env; set +a
+# (el backend lee ../.env automaticamente)
 ./mvnw spring-boot:run
 ```
 
