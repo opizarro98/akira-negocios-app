@@ -139,6 +139,41 @@ class Fase1IntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void inactiveEmployeeCannotLogIn() throws Exception {
+        String admin = adminAuth();
+        long branchId = createBranch(admin, "Sucursal Inactivos");
+        String employee = """
+                {"person":{"identification":"0107373737","firstName":"Lia","lastName":"Paz"},
+                 "hireDate":"2026-12-01","status":"%s","branchId":%d,"roles":["VENDEDOR"]%s}
+                """;
+
+        // Creado como INACTIVO: no puede iniciar sesion.
+        long employeeId = id(send(post("/employees"), admin, employee.formatted("INACTIVO", branchId,
+                ",\"username\":\"inactiva1\",\"password\":\"Inactiva123\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("INACTIVO")), "employeeId");
+        login("inactiva1", "Inactiva123").andExpect(status().isUnauthorized());
+
+        // Al activarlo ya puede entrar.
+        send(put("/employees/" + employeeId), admin, employee.formatted("ACTIVO", branchId, ""))
+                .andExpect(status().isOk());
+        String session = bearer(token("inactiva1", "Inactiva123"));
+        mvc.perform(get("/products").header(HttpHeaders.AUTHORIZATION, session)).andExpect(status().isOk());
+
+        // Al pasarlo a INACTIVO no puede entrar, y la sesion que ya tenia deja de servir.
+        send(put("/employees/" + employeeId), admin, employee.formatted("INACTIVO", branchId, ""))
+                .andExpect(status().isOk());
+        login("inactiva1", "Inactiva123").andExpect(status().isUnauthorized());
+        mvc.perform(get("/products").header(HttpHeaders.AUTHORIZATION, session))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions login(String username, String password) throws Exception {
+        return mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"));
+    }
+
+    @Test
     void productCrudAndBarcodeLookup() throws Exception {
         String admin = adminAuth();
         long categoryId = createCategory(admin, "Lacteos");

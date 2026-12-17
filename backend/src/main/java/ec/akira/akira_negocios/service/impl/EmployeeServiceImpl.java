@@ -82,16 +82,21 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .person(person)
                 .build();
         request.roles().forEach(user::addRole);
+        // Un empleado creado como INACTIVO no puede iniciar sesion, igual que al desactivarlo.
+        boolean active = request.status() == StatusEmployee.ACTIVO;
+        user.setActive(active);
         user = userRepository.save(user);
 
-        Employee employee = employeeRepository.save(Employee.builder()
+        Employee employee = Employee.builder()
                 .position(request.position())
                 .salary(request.salary())
                 .hireDate(request.hireDate())
                 .status(request.status())
                 .branch(branchOrNull(request.branchId()))
                 .person(person)
-                .build());
+                .build();
+        employee.setActive(active);
+        employee = employeeRepository.save(employee);
         return toResponse(employee, user);
     }
 
