@@ -31,6 +31,10 @@ public class BankAccount extends Auditable {
     @Comment("Tipo de cuenta (AHORROS, CORRIENTE)")
     private BankAccountEnum type;
 
+    @Column(name = "holder_name", length = 100)
+    @Comment("Titular de la cuenta")
+    private String holderName;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "bank_id", nullable = false)
     private Bank bank;

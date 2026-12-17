@@ -5,7 +5,7 @@ import { environment } from 'src/environments/environment';
 import { Page } from 'src/app/core/api/page';
 
 export type PaymentMethod = 'EFECTIVO' | 'TARJETA' | 'TRANSFERENCIA' | 'QR';
-export type SaleStatus = 'PAID' | 'CREDIT';
+export type SaleStatus = 'PAID' | 'CREDIT' | 'ANULADA';
 
 export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   EFECTIVO: 'Efectivo',
@@ -71,11 +71,17 @@ export interface Sale {
   total: number;
   cashReceived: number | null;
   change: number | null;
+  /** Monto que quedo a credito al vender. */
   creditAmount: number | null;
+  /** Saldo pendiente de esa deuda hoy (null si no hay deuda o esta anulada). */
+  creditPending: number | null;
   dueDate: string | null;
   remarks: string | null;
+  voidedAt: string | null;
+  voidedBy: string | null;
+  voidReason: string | null;
   lines: SaleLine[];
-  payments: { method: PaymentMethod; amount: number; bankAccountId: number | null }[];
+  payments: { method: PaymentMethod; amount: number; bankAccountId: number | null; bankAccountLabel: string | null }[];
 }
 
 export interface SaleSummary {
@@ -134,6 +140,10 @@ export class SaleService {
 
   create(request: SaleRequest): Observable<Sale> {
     return this.http.post<Sale>(this.url, request);
+  }
+
+  voidSale(id: number, reason: string): Observable<Sale> {
+    return this.http.post<Sale>(`${this.url}/${id}/void`, { reason });
   }
 
   findById(id: number): Observable<Sale> {

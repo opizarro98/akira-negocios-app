@@ -17,7 +17,7 @@ export interface CashMovement {
 }
 
 /**
- * Turno de caja. expectedCash = openingAmount + cashSales + cashIncome - cashWithdrawals.
+ * Turno de caja. expectedCash = openingAmount + cashSales + debtPaymentsCash + cashIncome - cashWithdrawals.
  * Con la caja abierta se calcula al momento; cerrada, es el valor guardado al cierre.
  */
 export interface CashSession {
@@ -38,6 +38,11 @@ export interface CashSession {
   transferSales: number;
   qrSales: number;
   creditSales: number;
+  /** Ventas anuladas con la caja abierta (no cuentan en los totales). */
+  voidedCount: number;
+  /** Abonos de clientes cobrados en el turno. */
+  debtPaymentsCash: number;
+  debtPaymentsOther: number;
   cashIncome: number;
   cashWithdrawals: number;
   expectedCash: number;

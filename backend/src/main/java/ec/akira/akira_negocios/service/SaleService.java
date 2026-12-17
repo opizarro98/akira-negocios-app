@@ -18,6 +18,9 @@ public interface SaleService {
 
     SaleResponse findById(Long id);
 
+    /** Anula una venta con su motivo (ver reglas en la implementacion). */
+    SaleResponse voidSale(Long id, String reason, String username);
+
     /** Ventas de una sucursal entre dos fechas (inclusive). */
     PageResponse<SaleSummary> search(Long branchId, LocalDate from, LocalDate to, int page, int size);
 }

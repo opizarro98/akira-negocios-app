@@ -13,6 +13,9 @@
         <a mat-flat-button color="primary" routerLink="/vender">Vender</a>
         <button mat-stroked-button (click)="movement('INGRESO')">Ingreso</button>
         <button mat-stroked-button (click)="movement('RETIRO')">Retiro</button>
+        <button mat-stroked-button matTooltip="Imprime un corte parcial sin cerrar la caja" (click)="tickets.printCashClose(c)">
+          Imprimir corte
+        </button>
         <button mat-flat-button color="warn" (click)="close()">Cerrar caja</button>
       </div>
     </div>

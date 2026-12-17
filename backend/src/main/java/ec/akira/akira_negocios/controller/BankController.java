@@ -1,21 +1,27 @@
 package ec.akira.akira_negocios.controller;
 
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import java.util.List;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import ec.akira.akira_negocios.model.entity.Bank;
+import ec.akira.akira_negocios.model.dto.bank.BankResponse;
+import ec.akira.akira_negocios.service.BankService;
+import lombok.RequiredArgsConstructor;
 
+/** Bancos del Ecuador (se cargan en la migracion V2). */
 @RestController
-@RequestMapping("/bankRest")
+@RequestMapping("/banks")
+@RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMINISTRADOR')")
 public class BankController {
 
-    @PostMapping("/createBank")
-    public ResponseEntity<Bank> createBranch(@RequestBody Bank bank) {
-        // TODO: process POST request
+    private final BankService bankService;
 
-        return ResponseEntity.ok().body(bank);
+    @GetMapping
+    public List<BankResponse> findAll() {
+        return bankService.findActive();
     }
 }

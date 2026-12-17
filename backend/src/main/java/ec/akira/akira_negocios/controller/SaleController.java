@@ -19,6 +19,7 @@ import ec.akira.akira_negocios.model.dto.common.PageResponse;
 import ec.akira.akira_negocios.model.dto.sale.SaleRequest;
 import ec.akira.akira_negocios.model.dto.sale.SaleResponse;
 import ec.akira.akira_negocios.model.dto.sale.SaleSummary;
+import ec.akira.akira_negocios.model.dto.sale.VoidSaleRequest;
 import ec.akira.akira_negocios.service.SaleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,12 @@ public class SaleController {
     @ResponseStatus(HttpStatus.CREATED)
     public SaleResponse create(@Valid @RequestBody SaleRequest request, Authentication auth) {
         return saleService.create(request, auth.getName());
+    }
+
+    @PostMapping("/{id}/void")
+    public SaleResponse voidSale(@PathVariable Long id, @Valid @RequestBody VoidSaleRequest request,
+            Authentication auth) {
+        return saleService.voidSale(id, request.reason(), auth.getName());
     }
 
     @GetMapping("/{id}")

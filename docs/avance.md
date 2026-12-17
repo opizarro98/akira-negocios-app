@@ -1,6 +1,6 @@
 # Avance del proyecto
 
-Última actualización: 15 de diciembre de 2026.
+Última actualización: 17 de diciembre de 2026.
 
 El objetivo inmediato es un **MVP que permita hacer una venta real en una sucursal**
 (fases 0 a 2). La facturación electrónica del SRI y los reportes van en la fase 3,
@@ -135,9 +135,19 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 - [x] Listado de ventas por sucursal y fechas (`/ventas`) con el detalle de cada venta.
 - [x] Un vendedor solo vende en su sucursal; el bodeguero no vende. 1 prueba de integración
       nueva que recorre todo el flujo (26 en total).
-- [ ] Abonos de clientes a sus deudas.
-- [ ] Anular una venta (devolver el stock).
-- [ ] Elegir la cuenta bancaria de destino en transferencias (el backend ya la acepta).
+- [x] Anular una venta (`POST /sales/{id}/void`, con motivo): el stock vuelve con una entrada en el
+      kardex y la deuda (si fue a crédito y no tiene abonos) se anula.
+  - Con la caja de la venta abierta, la venta deja de contar en esa caja. El vendedor solo anula
+    sus propias ventas y solo con su caja abierta.
+  - Con la caja ya cerrada, solo el administrador anula, y el efectivo se devuelve como retiro de
+    su caja abierta (la caja cerrada no cambia: ese efectivo ya se contó).
+  - La venta anulada se ve tachada en el listado; el ticket reimpreso dice "ANULADA".
+- [x] Abonos de clientes (`/client-debts`, pantalla `/cobros`): cuentas por cobrar con búsqueda,
+      vencidas marcadas, detalle con abonos y comprobante impreso. El abono se cobra con la caja
+      abierta y el efectivo entra en el arqueo. Al saldar, la deuda pasa a pagada y libera el cupo.
+- [x] Cuentas bancarias de la empresa (`/bank-accounts`, sección en Empresa y sucursales). Al cobrar
+      una venta o un abono con transferencia se elige la cuenta de destino (con una sola, queda
+      elegida); sale en el detalle y en el ticket.
 - [x] Caja por turno (`/cash-sessions`, pantalla `/caja`, migración `V4`):
   - Cada vendedor abre su propia caja en su sucursal con un fondo inicial; solo una abierta por usuario.
   - Sin caja abierta no se vende, y se vende en la sucursal de la caja. Cada venta queda ligada a su caja.
@@ -147,7 +157,9 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
   - Resumen por forma de pago (efectivo, tarjeta, transferencia, QR y crédito).
   - Historial: el administrador ve todas las cajas y puede cerrar la de otro usuario; el vendedor, las suyas.
   - 1 prueba de integración nueva (29 en total).
-- [ ] Imprimir el cierre de caja en la impresora térmica.
+- [x] Imprimir el cierre de caja (o un corte parcial con la caja abierta) en la impresora térmica,
+      con firma del cajero. Se reimprime desde el historial.
+- [x] Migración `V6` y 1 prueba de integración nueva que recorre anulación, abonos y cuentas (31 en total).
 - [x] Ticket para impresora térmica de 58 u 80 mm, con el diálogo de impresión del navegador
       (sirve con cualquier impresora instalada en el sistema):
   - Encabezado con empresa, RUC, sucursal y teléfonos; productos, subtotales, IVA, pagos,

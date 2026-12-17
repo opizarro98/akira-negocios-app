@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, shareReplay } from 'rxjs';
 import { Branch, Company, CompanyService } from '../../company/company.service';
+import { CashSession } from '../../cash/cash.service';
+import { ClientDebt, ClientPayment } from '../../debts/debt.service';
 import { Sale } from '../sale.service';
-import { renderTicket } from './ticket-render';
+import { renderCashClose, renderDebtPayment, renderTicket } from './ticket-render';
 import { TicketSettings, loadTicketSettings } from './ticket-settings';
 
 /**
@@ -29,6 +31,22 @@ export class TicketService {
           renderTicket(sale, company, branches.find((b) => b.branchId === sale.branchId) ?? null, settings ?? loadTicketSettings(), reprint)
         )
       )
+      .subscribe((html) => printHtml(html));
+  }
+
+  /** Reporte de cierre de caja (o corte, si sigue abierta). */
+  printCashClose(session: CashSession): void {
+    this.header$
+      .pipe(map(({ company, branches }) =>
+        renderCashClose(session, company, branches.find((b) => b.branchId === session.branchId) ?? null, loadTicketSettings())))
+      .subscribe((html) => printHtml(html));
+  }
+
+  /** Comprobante de abono. La sucursal es la de la venta a credito, si se conoce. */
+  printDebtPayment(debt: ClientDebt, payment: ClientPayment): void {
+    this.header$
+      .pipe(map(({ company, branches }) =>
+        renderDebtPayment(debt, payment, company, branches.find((b) => b.branchId === debt.branchId) ?? null, loadTicketSettings())))
       .subscribe((html) => printHtml(html));
   }
 }

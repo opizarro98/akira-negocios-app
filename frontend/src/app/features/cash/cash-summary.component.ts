@@ -15,6 +15,7 @@ import { CashSession } from './cash.service';
         <table class="w-100 f-s-14 resumen">
           <tr><td>Fondo inicial</td><td class="text-right">\${{ s.openingAmount | number: '1.2-2' }}</td></tr>
           <tr><td>+ Ventas en efectivo</td><td class="text-right">\${{ s.cashSales | number: '1.2-2' }}</td></tr>
+          <tr><td>+ Abonos en efectivo</td><td class="text-right">\${{ s.debtPaymentsCash | number: '1.2-2' }}</td></tr>
           <tr><td>+ Ingresos</td><td class="text-right">\${{ s.cashIncome | number: '1.2-2' }}</td></tr>
           <tr><td>- Retiros</td><td class="text-right">\${{ s.cashWithdrawals | number: '1.2-2' }}</td></tr>
           <tr class="f-w-600 total"><td>Esperado en caja</td><td class="text-right">\${{ s.expectedCash | number: '1.2-2' }}</td></tr>
@@ -36,6 +37,12 @@ import { CashSession } from './cash.service';
           <tr><td>QR</td><td class="text-right">\${{ s.qrSales | number: '1.2-2' }}</td></tr>
           <tr><td>A credito</td><td class="text-right">\${{ s.creditSales | number: '1.2-2' }}</td></tr>
           <tr class="f-w-600 total"><td>Total vendido</td><td class="text-right">\${{ s.salesTotal | number: '1.2-2' }}</td></tr>
+          @if (s.voidedCount) {
+          <tr class="text-muted"><td>Ventas anuladas (no cuentan)</td><td class="text-right">{{ s.voidedCount }}</td></tr>
+          }
+          @if (s.debtPaymentsOther) {
+          <tr class="text-muted"><td>Abonos con tarjeta, transferencia o QR</td><td class="text-right">\${{ s.debtPaymentsOther | number: '1.2-2' }}</td></tr>
+          }
         </table>
       </div>
     </div>

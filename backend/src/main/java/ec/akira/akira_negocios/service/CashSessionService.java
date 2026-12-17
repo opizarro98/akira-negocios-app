@@ -1,5 +1,6 @@
 package ec.akira.akira_negocios.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -35,4 +36,16 @@ public interface CashSessionService {
      * transaccion. Falla si no tiene caja abierta o si esta en otra sucursal.
      */
     CashSession requireOpenForSale(User user, Branch branch);
+
+    /** Caja abierta del usuario (en cualquier sucursal), bloqueada; falla si no tiene una. */
+    CashSession requireOpen(User user, String action);
+
+    /** Caja ya bloqueada por id (para anular una venta de una caja abierta). */
+    CashSession lock(Long cashSessionId);
+
+    /**
+     * Devuelve efectivo desde la caja abierta del usuario: registra un retiro con el motivo.
+     * Falla si no tiene caja abierta o si no alcanza el efectivo.
+     */
+    void refundCash(User user, BigDecimal amount, String reason);
 }

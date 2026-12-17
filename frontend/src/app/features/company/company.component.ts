@@ -7,11 +7,12 @@ import { errorMessage } from 'src/app/core/api/api-error';
 import { NotificationService } from 'src/app/services/notification.service';
 import { blankToNull } from 'src/app/shared/forms';
 import { Branch, CompanyService } from './company.service';
+import { BankAccountsComponent } from './bank-accounts.component';
 
 /** Datos de la empresa (para facturas y tickets) y sus sucursales. Solo administradores. */
 @Component({
   selector: 'app-company',
-  imports: [ReactiveFormsModule, MaterialModule, TablerIconsModule],
+  imports: [ReactiveFormsModule, MaterialModule, TablerIconsModule, BankAccountsComponent],
   templateUrl: './company.component.html',
 })
 export class CompanyComponent implements OnInit {

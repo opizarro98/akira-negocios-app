@@ -25,7 +25,6 @@ import ec.akira.akira_negocios.model.dto.sale.SaleRequest.SaleLineRequest;
 import ec.akira.akira_negocios.model.dto.sale.SaleRequest.SalePaymentRequest;
 import ec.akira.akira_negocios.model.dto.sale.SaleResponse;
 import ec.akira.akira_negocios.model.dto.sale.SaleSummary;
-import ec.akira.akira_negocios.model.entity.BankAccount;
 import ec.akira.akira_negocios.model.entity.Branch;
 import ec.akira.akira_negocios.model.entity.Client;
 import ec.akira.akira_negocios.model.entity.CashSession;
@@ -37,15 +36,17 @@ import ec.akira.akira_negocios.model.entity.SaleDetail;
 import ec.akira.akira_negocios.model.entity.SalePayment;
 import ec.akira.akira_negocios.model.entity.User;
 import ec.akira.akira_negocios.model.enumEntity.PaymentMethodEnum;
+import ec.akira.akira_negocios.model.enumEntity.StatusCashSessionEnum;
 import ec.akira.akira_negocios.model.enumEntity.StatusClientDebEnum;
 import ec.akira.akira_negocios.model.enumEntity.StatusSaleEnum;
 import ec.akira.akira_negocios.model.enumEntity.TypeInventoryMovementEnum;
-import ec.akira.akira_negocios.repository.BankAccountRepo;
 import ec.akira.akira_negocios.repository.ClientDebtRepo;
+import ec.akira.akira_negocios.repository.ClientPaymentRepo;
 import ec.akira.akira_negocios.repository.ClientRepo;
 import ec.akira.akira_negocios.repository.ProductRepo;
 import ec.akira.akira_negocios.repository.SaleRepo;
 import ec.akira.akira_negocios.repository.UserRepo;
+import ec.akira.akira_negocios.service.BankAccountService;
 import ec.akira.akira_negocios.service.BranchService;
 import ec.akira.akira_negocios.service.CashSessionService;
 import ec.akira.akira_negocios.service.InventoryService;
@@ -64,7 +65,8 @@ public class SaleServiceImpl implements SaleService {
     private final ProductRepo productRepo;
     private final ClientRepo clientRepo;
     private final ClientDebtRepo clientDebtRepo;
-    private final BankAccountRepo bankAccountRepo;
+    private final BankAccountService bankAccountService;
+    private final ClientPaymentRepo clientPaymentRepo;
     private final UserRepo userRepo;
     private final BranchService branchService;
     private final InventoryService inventoryService;
@@ -149,9 +151,7 @@ public class SaleServiceImpl implements SaleService {
             payment.setPaymentMethod(p.method());
             payment.setAmount(p.amount());
             if (p.bankAccountId() != null && p.method() != PaymentMethodEnum.EFECTIVO) {
-                BankAccount account = bankAccountRepo.findById(p.bankAccountId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Cuenta bancaria", p.bankAccountId()));
-                payment.setBankAccount(account);
+                payment.setBankAccount(bankAccountService.requireActive(p.bankAccountId()));
             }
             sale.getSalePayments().add(payment);
             paid = paid.add(p.amount());
@@ -195,6 +195,67 @@ public class SaleServiceImpl implements SaleService {
                         d.getQuantity(), reason));
 
         return toResponse(saved, debt);
+    }
+
+    /**
+     * Anula una venta: el stock vuelve con una entrada, la deuda (si fue a credito y no tiene
+     * abonos) se anula y el efectivo se devuelve.
+     *
+     * <p>Con la caja de la venta abierta, la venta deja de contar en esa caja (el dinero sale de
+     * ahi). Con la caja ya cerrada, solo el administrador anula y el efectivo se devuelve como
+     * retiro de la caja abierta de quien anula. Un vendedor solo anula sus ventas de su caja abierta.
+     */
+    @Override
+    @Transactional
+    public SaleResponse voidSale(Long id, String reason, String username) {
+        User user = userRepo.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        Sale sale = saleRepo.findWithRelationsBySaleId(id).orElseThrow(() -> new ResourceNotFoundException("Venta", id));
+        if (sale.getStatus() == StatusSaleEnum.ANULADA) {
+            throw new BusinessException("La venta ya esta anulada");
+        }
+        boolean admin = SellerBranchPolicy.isAdmin(user);
+        if (!admin && !sale.getUser().getUserId().equals(user.getUserId())) {
+            throw new BusinessException("Solo puede anular sus propias ventas");
+        }
+        // Bloquea la caja de la venta, si sigue abierta: la anulacion y el cierre no se cruzan.
+        CashSession session = sale.getCashSession() != null
+                ? cashSessionService.lock(sale.getCashSession().getCashSessionId()) : null;
+        boolean sessionOpen = session != null && session.getStatus() == StatusCashSessionEnum.ABIERTA;
+        if (!admin && !sessionOpen) {
+            throw new BusinessException("La caja de esta venta ya se cerro. Pida al administrador que la anule");
+        }
+
+        ClientDebt debt = clientDebtRepo.findFirstBySaleSaleId(id).orElse(null);
+        if (debt != null) {
+            if (clientPaymentRepo.existsByClientDebtClientDebtId(debt.getClientDebtId())) {
+                throw new BusinessException("El cliente ya abono a la deuda de esta venta; no se puede anular");
+            }
+            debt.setStatus(StatusClientDebEnum.ANULADA);
+            debt.setPendingAmount(BigDecimal.ZERO);
+            clientDebtRepo.save(debt);
+        }
+
+        String label = "anulacion de venta #" + id;
+        if (!sessionOpen) {
+            BigDecimal cash = sale.getSalePayments().stream()
+                    .filter(p -> p.getPaymentMethod() == PaymentMethodEnum.EFECTIVO)
+                    .map(SalePayment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (cash.signum() > 0) {
+                cashSessionService.refundCash(user, cash, "Devolucion por " + label);
+            }
+        }
+
+        sale.getSaleDetails().stream()
+                .sorted((a, b) -> a.getProduct().getProductId().compareTo(b.getProduct().getProductId()))
+                .forEach(d -> inventoryService.move(sale.getBranch(), d.getProduct(), user,
+                        TypeInventoryMovementEnum.ENTRADA, d.getQuantity(), "Entrada por " + label));
+
+        sale.setStatus(StatusSaleEnum.ANULADA);
+        sale.setVoidedAt(LocalDateTime.now());
+        sale.setVoidedBy(user.getUsername());
+        sale.setVoidReason(reason.trim());
+        return toResponse(saleRepo.save(sale), debt);
     }
 
     @Override
@@ -242,6 +303,7 @@ public class SaleServiceImpl implements SaleService {
         }
         ClientDebt debt = new ClientDebt();
         debt.setClient(client);
+        debt.setOriginalAmount(amount);
         debt.setPendingAmount(amount);
         debt.setDueDate(LocalDate.now().plusDays(creditDays != null ? creditDays : DEFAULT_CREDIT_DAYS));
         debt.setStatus(StatusClientDebEnum.PENDIENTE);
@@ -270,7 +332,8 @@ public class SaleServiceImpl implements SaleService {
         }
         List<SaleResponse.Payment> payments = s.getSalePayments().stream()
                 .map(p -> new SaleResponse.Payment(p.getPaymentMethod(), p.getAmount(),
-                        p.getBankAccount() != null ? p.getBankAccount().getBankAccountId() : null))
+                        p.getBankAccount() != null ? p.getBankAccount().getBankAccountId() : null,
+                        p.getBankAccount() != null ? BankAccountService.label(p.getBankAccount()) : null))
                 .toList();
         BigDecimal change = null;
         if (s.getCashReceived() != null) {
@@ -287,7 +350,9 @@ public class SaleServiceImpl implements SaleService {
                 cp != null ? cp.getFirstName() + " " + cp.getLastName() : null,
                 s.getUser().getUsername(), up.getFirstName() + " " + up.getLastName(),
                 taxed, zero, s.getSubtotal(), s.getDiscountTotal(), s.getTaxTotal(), s.getTotal(),
-                s.getCashReceived(), change, debt != null ? debt.getPendingAmount() : null,
-                debt != null ? debt.getDueDate() : null, s.getRemarks(), lines, payments);
+                s.getCashReceived(), change, debt != null ? debt.getOriginalAmount() : null,
+                debt != null && debt.getStatus() != StatusClientDebEnum.ANULADA ? debt.getPendingAmount() : null,
+                debt != null ? debt.getDueDate() : null, s.getRemarks(), s.getVoidedAt(), s.getVoidedBy(),
+                s.getVoidReason(), lines, payments);
     }
 }

@@ -33,8 +33,12 @@ public record SaleResponse(
         BigDecimal cashReceived,
         BigDecimal change,
         BigDecimal creditAmount,
+        BigDecimal creditPending,
         LocalDate dueDate,
         String remarks,
+        LocalDateTime voidedAt,
+        String voidedBy,
+        String voidReason,
         List<Line> lines,
         List<Payment> payments) {
 
@@ -52,6 +56,6 @@ public record SaleResponse(
             BigDecimal total) {
     }
 
-    public record Payment(PaymentMethodEnum method, BigDecimal amount, Long bankAccountId) {
+    public record Payment(PaymentMethodEnum method, BigDecimal amount, Long bankAccountId, String bankAccountLabel) {
     }
 }

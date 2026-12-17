@@ -8,6 +8,8 @@ import { NotificationService } from 'src/app/services/notification.service';
 import { CashService, CashSession } from './cash.service';
 import { CashSummaryComponent } from './cash-summary.component';
 import { CloseCashDialogComponent } from './close-cash-dialog.component';
+import { TicketService } from '../sales/ticket/ticket.service';
+import { loadTicketSettings } from '../sales/ticket/ticket-settings';
 
 /** Detalle de una caja del historial. El administrador puede cerrar la caja abierta de otro usuario. */
 @Component({
@@ -32,6 +34,9 @@ import { CloseCashDialogComponent } from './close-cash-dialog.component';
       @if (session()?.status === 'ABIERTA' && isAdmin && session()?.username !== auth.session()?.username) {
       <button mat-stroked-button color="warn" (click)="close()">Cerrar esta caja</button>
       }
+      @if (session(); as s) {
+      <button mat-stroked-button color="primary" (click)="tickets.printCashClose(s)">Imprimir</button>
+      }
       <button mat-button mat-dialog-close>Salir</button>
     </mat-dialog-actions>
   `,
@@ -43,6 +48,7 @@ export class CashDetailDialogComponent {
   private readonly dialog = inject(MatDialog);
   private readonly ref = inject(MatDialogRef<CashDetailDialogComponent, boolean>);
   private readonly notify = inject(NotificationService);
+  readonly tickets = inject(TicketService);
   readonly isAdmin = this.auth.hasAnyRole(['ADMINISTRADOR']);
   readonly session = signal<CashSession | null>(null);
 
@@ -63,6 +69,9 @@ export class CashDetailDialogComponent {
       .subscribe((closed?: CashSession) => {
         if (closed) {
           this.session.set(closed);
+          if (loadTicketSettings().autoPrint) {
+            this.tickets.printCashClose(closed);
+          }
           this.ref.close(true);
         }
       });

@@ -56,15 +56,37 @@ public interface CashSessionRepo extends JpaRepository<CashSession, Long> {
     Page<CashSession> search(@Param("branchId") Long branchId, @Param("userId") Long userId,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
 
+    /*
+     * Una venta anulada con su caja todavia abierta no cuenta en esa caja (el dinero se
+     * devolvio de ahi). Si se anulo despues del cierre, sigue contando en la caja cerrada: ese
+     * efectivo ya se conto, y la devolucion sale como retiro de la caja de quien anula.
+     */
+
     /** Pagos de las ventas de un turno, sumados por metodo: filas [PaymentMethodEnum, BigDecimal]. */
     @Query("""
-            select p.paymentMethod, sum(p.amount) from SalePayment p
-            where p.sale.cashSession.cashSessionId = :id
+            select p.paymentMethod, sum(p.amount) from SalePayment p join p.sale s
+            where s.cashSession.cashSessionId = :id
+              and (s.status <> ec.akira.akira_negocios.model.enumEntity.StatusSaleEnum.ANULADA
+                   or (s.cashSession.closedAt is not null and s.voidedAt > s.cashSession.closedAt))
             group by p.paymentMethod
             """)
     List<Object[]> paymentsByMethod(@Param("id") Long cashSessionId);
 
     /** Numero de ventas y total vendido en un turno: una fila [Long, BigDecimal]. */
-    @Query("select count(s), coalesce(sum(s.total), 0) from Sale s where s.cashSession.cashSessionId = :id")
+    @Query("""
+            select count(s), coalesce(sum(s.total), 0) from Sale s
+            where s.cashSession.cashSessionId = :id
+              and (s.status <> ec.akira.akira_negocios.model.enumEntity.StatusSaleEnum.ANULADA
+                   or (s.cashSession.closedAt is not null and s.voidedAt > s.cashSession.closedAt))
+            """)
     List<Object[]> salesTotals(@Param("id") Long cashSessionId);
+
+    /** Ventas del turno anuladas con la caja abierta. */
+    @Query("""
+            select count(s) from Sale s
+            where s.cashSession.cashSessionId = :id
+              and s.status = ec.akira.akira_negocios.model.enumEntity.StatusSaleEnum.ANULADA
+              and (s.cashSession.closedAt is null or s.voidedAt <= s.cashSession.closedAt)
+            """)
+    long voidedCount(@Param("id") Long cashSessionId);
 }

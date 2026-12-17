@@ -6,6 +6,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { errorMessage } from 'src/app/core/api/api-error';
 import { NotificationService } from 'src/app/services/notification.service';
 import { Client } from '../clients/client.service';
+import { BankAccount, BankAccountService } from '../company/bank-account.service';
 import { TicketService } from './ticket/ticket.service';
 import { loadTicketSettings } from './ticket/ticket-settings';
 import { PAYMENT_LABELS, PaymentMethod, Sale, SaleLineRequest, SaleService, fromCents, toCents } from './sale.service';
@@ -69,6 +70,9 @@ export class CheckoutDialogComponent {
   readonly creditDays = signal(30);
   readonly saving = signal(false);
   readonly done = signal<Sale | null>(null);
+  /** Cuentas de la empresa; con una sola, queda elegida. */
+  readonly accounts = signal<BankAccount[]>([]);
+  readonly bankAccountId = signal<number | null>(null);
 
   readonly paid = computed(() => this.payments().reduce((sum, p) => sum + Math.max(rowCents(p), 0), 0));
   readonly remaining = computed(() => this.total - this.paid());
@@ -76,6 +80,9 @@ export class CheckoutDialogComponent {
     this.payments().filter((p) => p.method === 'EFECTIVO').reduce((sum, p) => sum + Math.max(rowCents(p), 0), 0)
   );
   readonly received = computed(() => parseMoney(this.receivedText()));
+  readonly usesTransfer = computed(() =>
+    this.payments().some((p) => p.method === 'TRANSFERENCIA' && (rowCents(p) > 0 || this.payments().length === 1))
+  );
   readonly change = computed(() => {
     const received = this.received();
     return received != null ? received - this.cash() : null;
@@ -106,11 +113,24 @@ export class CheckoutDialogComponent {
     if (this.credit() && this.isConsumidorFinal) {
       return 'Para vender a credito elija un cliente';
     }
+    if (this.usesTransfer() && this.accounts().length && this.bankAccountId() == null) {
+      return 'Elija la cuenta que recibe la transferencia';
+    }
     return null;
   });
 
   constructor() {
     setTimeout(() => this.receivedInput()?.nativeElement.focus());
+    inject(BankAccountService).findAll().subscribe({
+      next: (list) => {
+        this.accounts.set(list);
+        if (list.length === 1) {
+          this.bankAccountId.set(list[0].bankAccountId);
+        }
+      },
+      // Sin cuentas (o sin permiso para verlas) se cobra igual, sin cuenta de destino.
+      error: () => this.accounts.set([]),
+    });
   }
 
   @HostListener('keydown', ['$event'])
@@ -184,7 +204,11 @@ export class CheckoutDialogComponent {
     this.saving.set(true);
     const payments = this.payments()
       .filter((p) => rowCents(p) > 0)
-      .map((p) => ({ method: p.method, amount: fromCents(rowCents(p)) }));
+      .map((p) => ({
+        method: p.method,
+        amount: fromCents(rowCents(p)),
+        bankAccountId: p.method === 'TRANSFERENCIA' ? this.bankAccountId() : null,
+      }));
     const received = this.received();
     this.service
       .create({

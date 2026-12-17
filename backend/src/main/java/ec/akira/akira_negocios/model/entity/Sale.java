@@ -82,4 +82,16 @@ public class Sale extends Auditable {
     @JoinColumn(name = "cash_session_id")
     @Comment("Turno de caja con el que se cobro la venta")
     private CashSession cashSession;
+
+    @Column(name = "voided_at")
+    @Comment("Fecha y hora de anulacion")
+    private LocalDateTime voidedAt;
+
+    @Column(name = "voided_by", length = 50)
+    @Comment("Usuario que anulo la venta")
+    private String voidedBy;
+
+    @Column(name = "void_reason", length = 255)
+    @Comment("Motivo de la anulacion")
+    private String voidReason;
 }

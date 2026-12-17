@@ -106,6 +106,9 @@ export class SalesComponent {
   }
 
   open(sale: SaleSummary): void {
-    this.dialog.open(SaleDetailDialogComponent, { data: sale.saleId, width: '720px', maxWidth: '95vw' });
+    this.dialog
+      .open(SaleDetailDialogComponent, { data: sale.saleId, width: '720px', maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe((voided?: boolean) => voided && this.load());
   }
 }

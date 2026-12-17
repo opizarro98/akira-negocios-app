@@ -24,7 +24,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ec.akira.akira_negocios.AbstractIntegrationTest;
+import ec.akira.akira_negocios.repository.BankAccountRepo;
 import ec.akira.akira_negocios.repository.BranchProductRepo;
+import ec.akira.akira_negocios.repository.ClientPaymentRepo;
 import ec.akira.akira_negocios.repository.CashMovementRepo;
 import ec.akira.akira_negocios.repository.CashSessionRepo;
 import ec.akira.akira_negocios.repository.CategoryRepo;
@@ -57,13 +59,19 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
     private CashMovementRepo cashMovementRepo;
     @Autowired
     private CashSessionRepo cashSessionRepo;
+    @Autowired
+    private ClientPaymentRepo clientPaymentRepo;
+    @Autowired
+    private BankAccountRepo bankAccountRepo;
 
     @AfterEach
     void clean() {
+        clientPaymentRepo.deleteAll();
         clientDebtRepo.deleteAll();
         saleRepo.deleteAll();
         cashMovementRepo.deleteAll();
         cashSessionRepo.deleteAll();
+        bankAccountRepo.deleteAll();
         movementRepo.deleteAll();
         branchProductRepo.deleteAll();
         productRepo.deleteAll();
@@ -326,6 +334,180 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
 
         // Se puede abrir una caja nueva despues del cierre.
         openCash(admin, branchB, "0");
+    }
+
+    @Test
+    void voidSalesDebtPaymentsAndBankAccounts() throws Exception {
+        String admin = adminAuth();
+        send(put("/company"), admin, """
+                {"name":"Akira Market","ruc":"0190000000001","address":"Cuenca","ivaRate":15}
+                """).andExpect(status().isOk());
+        long branchId = id(send(post("/branches"), admin, "{\"name\":\"Sucursal Anula\",\"address\":\"Centro\"}")
+                .andExpect(status().isCreated()), "branchId");
+        long categoryId = id(send(post("/categories"), admin, "{\"name\":\"Varios anula\"}")
+                .andExpect(status().isCreated()), "categoryId");
+        long bread = product(admin, "Pan anula", "1.00", "0", categoryId);
+        stockIn(admin, branchId, bread, 50);
+
+        // Cuentas bancarias de la empresa: el administrador las registra, el vendedor las ve.
+        long bankId = objectMapper.readTree(mvc.perform(get("/banks").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get(0).get("bankId").asLong();
+        String account = "{\"bankId\":%d,\"type\":\"AHORROS\",\"accountNumber\":\"2201234567\",\"holderName\":\"Akira\"}"
+                .formatted(bankId);
+        long accountId = id(send(post("/bank-accounts"), admin, account).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.label").value(org.hamcrest.Matchers.endsWith("Ahorros 2201234567"))),
+                "bankAccountId");
+        send(post("/bank-accounts"), admin, account).andExpect(status().isConflict());
+        send(post("/employees"), admin, """
+                {"person":{"identification":"0107575757","firstName":"Ines","lastName":"Lara"},
+                 "hireDate":"2026-12-01","status":"ACTIVO","branchId":%d,
+                 "username":"cajero7","password":"Cajero1234","roles":["VENDEDOR"]}
+                """.formatted(branchId)).andExpect(status().isCreated());
+        String seller = bearer(token("cajero7", "Cajero1234"));
+        mvc.perform(get("/bank-accounts").header(HttpHeaders.AUTHORIZATION, seller))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        send(post("/bank-accounts"), seller, account).andExpect(status().isForbidden());
+
+        // Ventas del administrador: efectivo, transferencia a la cuenta y credito con abono inicial.
+        openCash(admin, branchId, "10");
+        long cashSale = id(sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":3}],"payments":[{"method":"EFECTIVO","amount":3}]}
+                """.formatted(branchId, bread)).andExpect(status().isCreated()), "saleId");
+        long transferSale = id(sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":2}],
+                 "payments":[{"method":"TRANSFERENCIA","amount":2,"bankAccountId":%d}]}
+                """.formatted(branchId, bread, accountId)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.payments[0].bankAccountLabel").value(org.hamcrest.Matchers.endsWith("2201234567"))),
+                "saleId");
+        long clientId = id(send(post("/clients"), admin, """
+                {"person":{"identification":"0107474747","firstName":"Olga","lastName":"Credito"},"creditLimit":20}
+                """).andExpect(status().isCreated()), "clientId");
+        long creditSale = id(sell(admin, """
+                {"branchId":%d,"clientId":%d,"lines":[{"productId":%d,"quantity":5}],
+                 "payments":[{"method":"EFECTIVO","amount":1}],"credit":true}
+                """.formatted(branchId, clientId, bread)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.creditAmount").value(4.00)), "saleId");
+        assertStock(admin, branchId, "Pan anula", 40);
+
+        // Anular: el vendedor no anula ventas ajenas; hace falta motivo; el stock vuelve.
+        openCash(seller, branchId, "0");
+        send(post("/sales/" + cashSale + "/void"), seller, "{\"reason\":\"Error\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Solo puede anular sus propias ventas"));
+        send(post("/sales/" + cashSale + "/void"), admin, "{\"reason\":\"\"}").andExpect(status().isBadRequest());
+        send(post("/sales/" + cashSale + "/void"), admin, "{\"reason\":\"Cliente se arrepintio\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ANULADA"))
+                .andExpect(jsonPath("$.voidedBy").value("admin"))
+                .andExpect(jsonPath("$.voidReason").value("Cliente se arrepintio"));
+        send(post("/sales/" + cashSale + "/void"), admin, "{\"reason\":\"Otra vez\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("La venta ya esta anulada"));
+        assertStock(admin, branchId, "Pan anula", 43);
+        mvc.perform(get("/inventory-movements").param("branchId", String.valueOf(branchId))
+                .param("productId", String.valueOf(bread)).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.content[0].reason").value("Entrada por anulacion de venta #" + cashSale));
+        // La venta anulada con la caja abierta deja de contar: esperado = 10 + 1 (credito) = 11.
+        mvc.perform(get("/cash-sessions/current").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.salesCount").value(2))
+                .andExpect(jsonPath("$.voidedCount").value(1))
+                .andExpect(jsonPath("$.cashSales").value(1.00))
+                .andExpect(jsonPath("$.transferSales").value(2.00))
+                .andExpect(jsonPath("$.expectedCash").value(11.00));
+
+        // Abonos a la deuda del credito.
+        long debtId = objectMapper.readTree(mvc.perform(get("/client-debts").param("q", "olga")
+                .header(HttpHeaders.AUTHORIZATION, seller))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].pendingAmount").value(4.00))
+                .andExpect(jsonPath("$.content[0].saleId").value(creditSale))
+                .andReturn().getResponse().getContentAsString()).get("content").get(0).get("clientDebtId").asLong();
+        send(post("/client-debts/" + debtId + "/payments"), admin, "{\"amount\":1.50,\"method\":\"EFECTIVO\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pendingAmount").value(2.50))
+                .andExpect(jsonPath("$.paidAmount").value(1.50))
+                .andExpect(jsonPath("$.payments.length()").value(1));
+        send(post("/client-debts/" + debtId + "/payments"), admin, "{\"amount\":3,\"method\":\"EFECTIVO\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("El abono supera el saldo pendiente ($2.50)"));
+        send(post("/client-debts/" + debtId + "/payments"), admin, """
+                {"amount":2.50,"method":"TRANSFERENCIA","bankAccountId":%d}
+                """.formatted(accountId)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PAGADO"))
+                .andExpect(jsonPath("$.payments[1].bankAccountLabel").value(org.hamcrest.Matchers.endsWith("2201234567")));
+        send(post("/client-debts/" + debtId + "/payments"), admin, "{\"amount\":1,\"method\":\"EFECTIVO\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("La deuda ya esta pagada"));
+        mvc.perform(get("/client-debts").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        // Una venta con abonos no se anula.
+        send(post("/sales/" + creditSale + "/void"), admin, "{\"reason\":\"Error\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("El cliente ya abono a la deuda de esta venta; no se puede anular"));
+
+        // Credito sin abonos: al anular, la deuda queda anulada y libera el cupo.
+        long creditToVoid = id(sell(admin, """
+                {"branchId":%d,"clientId":%d,"lines":[{"productId":%d,"quantity":2}],"credit":true}
+                """.formatted(branchId, clientId, bread)).andExpect(status().isCreated()), "saleId");
+        send(post("/sales/" + creditToVoid + "/void"), admin, "{\"reason\":\"Error de cliente\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.creditAmount").value(2.00))
+                .andExpect(jsonPath("$.creditPending").doesNotExist());
+        mvc.perform(get("/client-debts").param("clientId", String.valueOf(clientId)).param("onlyPending", "false")
+                .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[?(@.status == 'ANULADA')]").exists());
+
+        // Los abonos entran al arqueo: 10 + 1 (venta) + 1.50 (abono en efectivo) = 12.50.
+        long adminCash = objectMapper.readTree(mvc.perform(get("/cash-sessions/current")
+                .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.debtPaymentsCash").value(1.50))
+                .andExpect(jsonPath("$.debtPaymentsOther").value(2.50))
+                .andExpect(jsonPath("$.expectedCash").value(12.50))
+                .andReturn().getResponse().getContentAsString()).get("cashSessionId").asLong();
+        send(post("/cash-sessions/" + adminCash + "/close"), admin, "{\"countedCash\":12.50}")
+                .andExpect(jsonPath("$.difference").value(0.00));
+
+        // Caja cerrada: el vendedor ya no anula; el administrador si. Sin efectivo, no devuelve nada.
+        send(post("/sales/" + transferSale + "/void"), admin, "{\"reason\":\"Transferencia rechazada\"}")
+                .andExpect(status().isOk());
+
+        // Venta en efectivo de una caja cerrada: se devuelve desde la caja abierta de quien anula.
+        openCash(admin, branchId, "5");
+        long lateSale = id(sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":2}],"payments":[{"method":"EFECTIVO","amount":2}]}
+                """.formatted(branchId, bread)).andExpect(status().isCreated()), "saleId");
+        long secondCash = objectMapper.readTree(mvc.perform(get("/cash-sessions/current")
+                .header(HttpHeaders.AUTHORIZATION, admin)).andReturn().getResponse().getContentAsString())
+                .get("cashSessionId").asLong();
+        send(post("/cash-sessions/" + secondCash + "/close"), admin, "{\"countedCash\":7}").andExpect(status().isOk());
+        send(post("/sales/" + lateSale + "/void"), admin, "{\"reason\":\"Devolucion\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Abra su caja para devolver $2.00 en efectivo"));
+        long thirdCash = id(openCash(admin, branchId, "0"), "cashSessionId");
+        send(post("/sales/" + lateSale + "/void"), admin, "{\"reason\":\"Devolucion\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(
+                        "No hay suficiente efectivo en su caja para devolver $2.00: disponible $0.00"));
+        send(post("/cash-sessions/" + thirdCash + "/movements"), admin,
+                "{\"type\":\"INGRESO\",\"amount\":5,\"reason\":\"Sencillo\"}").andExpect(status().isCreated());
+        send(post("/sales/" + lateSale + "/void"), admin, "{\"reason\":\"Devolucion\"}").andExpect(status().isOk());
+        mvc.perform(get("/cash-sessions/current").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.expectedCash").value(3.00))
+                .andExpect(jsonPath("$.movements[1].reason").value("Devolucion por anulacion de venta #" + lateSale));
+        // En la caja cerrada la venta sigue contando: ese efectivo ya se conto al cierre.
+        mvc.perform(get("/cash-sessions/" + secondCash).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(jsonPath("$.salesCount").value(1))
+                .andExpect(jsonPath("$.expectedCash").value(7.00));
+
+        // El vendedor anula su propia venta con su caja abierta.
+        long ownSale = id(sell(seller, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":1}],"payments":[{"method":"QR","amount":1}]}
+                """.formatted(branchId, bread)).andExpect(status().isCreated()), "saleId");
+        send(post("/sales/" + ownSale + "/void"), seller, "{\"reason\":\"Producto equivocado\"}")
+                .andExpect(status().isOk());
+        assertStock(admin, branchId, "Pan anula", 50 - 5);
     }
 
     // ---- helpers ----

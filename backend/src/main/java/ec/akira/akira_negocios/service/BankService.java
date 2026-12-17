@@ -1,8 +1,10 @@
 package ec.akira.akira_negocios.service;
 
-import ec.akira.akira_negocios.model.entity.Bank;
+import java.util.List;
+
+import ec.akira.akira_negocios.model.dto.bank.BankResponse;
 
 public interface BankService {
 
-    Bank creatBank(Bank bank);
+    List<BankResponse> findActive();
 }

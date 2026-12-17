@@ -66,7 +66,7 @@ public class CashSession extends Auditable {
     private String closedBy;
 
     @Column(name = "expected_cash", precision = 12, scale = 2)
-    @Comment("Efectivo esperado al cierre: fondo + ventas en efectivo + ingresos - retiros")
+    @Comment("Efectivo esperado al cierre: fondo + ventas y abonos en efectivo + ingresos - retiros")
     private BigDecimal expectedCash;
 
     @Column(name = "counted_cash", precision = 12, scale = 2)

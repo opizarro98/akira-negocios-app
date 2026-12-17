@@ -23,6 +23,10 @@ public class ClientDebt extends Auditable {
     @Comment("Identificador de la deuda del cliente")
     private Long clientDebtId;
 
+    @Column(name = "original_amount", nullable = false, precision = 12, scale = 2)
+    @Comment("Monto de la deuda al crearse")
+    private BigDecimal originalAmount;
+
     @Column(name = "pending_amount", nullable = false, precision = 12, scale = 2)
     @Comment("Valor pendiente de pago")
     private BigDecimal pendingAmount;
@@ -33,7 +37,7 @@ public class ClientDebt extends Auditable {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    @Comment("Estado de la deuda (PENDIENTE, PAGADO)")
+    @Comment("Estado de la deuda (PENDIENTE, PAGADO, ANULADA)")
     private StatusClientDebEnum status;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

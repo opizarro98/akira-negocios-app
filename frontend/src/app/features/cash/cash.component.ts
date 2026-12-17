@@ -16,6 +16,8 @@ import { CashMovementDialogComponent } from './cash-movement-dialog.component';
 import { CashDetailDialogComponent } from './cash-detail-dialog.component';
 import { CloseCashDialogComponent } from './close-cash-dialog.component';
 import { OpenCashDialogComponent } from './open-cash-dialog.component';
+import { TicketService } from '../sales/ticket/ticket.service';
+import { loadTicketSettings } from '../sales/ticket/ticket-settings';
 
 /** Caja por turno: la caja abierta del usuario y el historial de cajas. */
 @Component({
@@ -27,6 +29,7 @@ export class CashComponent {
   private readonly service = inject(CashService);
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(NotificationService);
+  readonly tickets = inject(TicketService);
   readonly isAdmin = inject(AuthService).hasAnyRole(['ADMINISTRADOR']);
 
   /** undefined mientras carga; null si el usuario no tiene caja abierta. */
@@ -90,6 +93,9 @@ export class CashComponent {
         if (closed) {
           this.current.set(null);
           this.loadHistory();
+          if (loadTicketSettings().autoPrint) {
+            this.tickets.printCashClose(closed);
+          }
           this.detail(closed.cashSessionId);
         }
       });

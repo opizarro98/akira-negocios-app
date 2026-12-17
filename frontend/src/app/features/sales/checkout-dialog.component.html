@@ -78,6 +78,15 @@
   </div>
   }
 
+  @if (usesTransfer() && accounts().length) {
+  <mat-form-field appearance="outline" class="w-100 m-t-8" color="primary">
+    <mat-label>Cuenta que recibe la transferencia</mat-label>
+    <mat-select [value]="bankAccountId()" (selectionChange)="bankAccountId.set($event.value)">
+      @for (a of accounts(); track a.bankAccountId) { <mat-option [value]="a.bankAccountId">{{ a.label }}</mat-option> }
+    </mat-select>
+  </mat-form-field>
+  }
+
   @if (cash() > 0) {
   <mat-form-field appearance="outline" class="w-100 m-t-8" color="primary">
     <mat-label>Efectivo recibido</mat-label>

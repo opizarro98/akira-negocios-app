@@ -35,6 +35,7 @@ import ec.akira.akira_negocios.model.enumEntity.StatusCashSessionEnum;
 import ec.akira.akira_negocios.model.enumEntity.TypeCashMovementEnum;
 import ec.akira.akira_negocios.repository.CashMovementRepo;
 import ec.akira.akira_negocios.repository.CashSessionRepo;
+import ec.akira.akira_negocios.repository.ClientPaymentRepo;
 import ec.akira.akira_negocios.repository.UserRepo;
 import ec.akira.akira_negocios.service.BranchService;
 import ec.akira.akira_negocios.service.CashSessionService;
@@ -46,6 +47,7 @@ public class CashSessionServiceImpl implements CashSessionService {
 
     private final CashSessionRepo cashSessionRepo;
     private final CashMovementRepo cashMovementRepo;
+    private final ClientPaymentRepo clientPaymentRepo;
     private final UserRepo userRepo;
     private final BranchService branchService;
     private final SellerBranchPolicy branchPolicy;
@@ -157,6 +159,40 @@ public class CashSessionServiceImpl implements CashSessionService {
         return session;
     }
 
+    @Override
+    @Transactional
+    public CashSession requireOpen(User user, String action) {
+        return cashSessionRepo.lockByUserAndStatus(user.getUserId(), StatusCashSessionEnum.ABIERTA)
+                .orElseThrow(() -> new BusinessException("Abra su caja antes de " + action));
+    }
+
+    @Override
+    @Transactional
+    public CashSession lock(Long cashSessionId) {
+        return cashSessionRepo.lockById(cashSessionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Caja", cashSessionId));
+    }
+
+    @Override
+    @Transactional
+    public void refundCash(User user, BigDecimal amount, String reason) {
+        CashSession session = cashSessionRepo.lockByUserAndStatus(user.getUserId(), StatusCashSessionEnum.ABIERTA)
+                .orElseThrow(() -> new BusinessException("Abra su caja para devolver $" + money(amount)
+                        + " en efectivo"));
+        BigDecimal available = totals(session).expectedCash();
+        if (money(amount).compareTo(available) > 0) {
+            throw new BusinessException("No hay suficiente efectivo en su caja para devolver $" + money(amount)
+                    + ": disponible $" + available);
+        }
+        CashMovement movement = new CashMovement();
+        movement.setCashSession(session);
+        movement.setType(TypeCashMovementEnum.RETIRO);
+        movement.setAmount(money(amount));
+        movement.setReason(reason);
+        movement.setDate(LocalDateTime.now());
+        cashMovementRepo.save(movement);
+    }
+
     // ---- apoyo ----
 
     private User user(String username) {
@@ -191,8 +227,8 @@ public class CashSessionServiceImpl implements CashSessionService {
 
     /** Sumas del turno calculadas desde las ventas y los movimientos. */
     private record Totals(long salesCount, BigDecimal salesTotal, Map<PaymentMethodEnum, BigDecimal> payments,
-            BigDecimal paid, BigDecimal income, BigDecimal withdrawals, BigDecimal expectedCash,
-            List<CashMovement> movements) {
+            BigDecimal paid, long voidedCount, BigDecimal debtCash, BigDecimal debtOther, BigDecimal income,
+            BigDecimal withdrawals, BigDecimal expectedCash, List<CashMovement> movements) {
 
         BigDecimal byMethod(PaymentMethodEnum method) {
             return payments.getOrDefault(method, zero());
@@ -212,6 +248,17 @@ public class CashSessionServiceImpl implements CashSessionService {
         long count = ((Number) sales[0]).longValue();
         BigDecimal salesTotal = money((BigDecimal) sales[1]);
 
+        BigDecimal debtCash = zero();
+        BigDecimal debtOther = zero();
+        for (Object[] row : clientPaymentRepo.sumByMethod(id)) {
+            BigDecimal amount = money((BigDecimal) row[1]);
+            if (row[0] == PaymentMethodEnum.EFECTIVO) {
+                debtCash = debtCash.add(amount);
+            } else {
+                debtOther = debtOther.add(amount);
+            }
+        }
+
         List<CashMovement> movements = cashMovementRepo
                 .findByCashSessionCashSessionIdOrderByDateAscCashMovementIdAsc(id);
         BigDecimal income = zero();
@@ -224,8 +271,10 @@ public class CashSessionServiceImpl implements CashSessionService {
             }
         }
         BigDecimal cash = payments.getOrDefault(PaymentMethodEnum.EFECTIVO, zero());
-        BigDecimal expected = money(session.getOpeningAmount()).add(cash).add(income).subtract(withdrawals);
-        return new Totals(count, salesTotal, payments, paid, income, withdrawals, expected, movements);
+        BigDecimal expected = money(session.getOpeningAmount()).add(cash).add(debtCash).add(income)
+                .subtract(withdrawals);
+        return new Totals(count, salesTotal, payments, paid, cashSessionRepo.voidedCount(id), debtCash, debtOther,
+                income, withdrawals, expected, movements);
     }
 
     private CashSessionResponse toResponse(CashSession s) {
@@ -241,7 +290,8 @@ public class CashSessionServiceImpl implements CashSessionService {
                 money(s.getOpeningAmount()), s.getClosedAt(), s.getClosedBy(), t.salesCount(), t.salesTotal(),
                 t.byMethod(PaymentMethodEnum.EFECTIVO), t.byMethod(PaymentMethodEnum.TARJETA),
                 t.byMethod(PaymentMethodEnum.TRANSFERENCIA), t.byMethod(PaymentMethodEnum.QR),
-                t.salesTotal().subtract(t.paid()), t.income(), t.withdrawals(),
+                t.salesTotal().subtract(t.paid()), t.voidedCount(), t.debtCash(), t.debtOther(), t.income(),
+                t.withdrawals(),
                 closed ? s.getExpectedCash() : t.expectedCash(), s.getCountedCash(), s.getDifference(),
                 s.getClosingNotes(), movements);
     }

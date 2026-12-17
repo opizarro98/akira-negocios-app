@@ -23,6 +23,7 @@ import { CashService, CashSession } from './cash.service';
         <table class="w-100 f-s-14 m-b-16 arqueo">
           <tr><td>Fondo inicial</td><td class="text-right">\${{ data.openingAmount | number: '1.2-2' }}</td></tr>
           <tr><td>+ Ventas en efectivo</td><td class="text-right">\${{ data.cashSales | number: '1.2-2' }}</td></tr>
+          <tr><td>+ Abonos en efectivo</td><td class="text-right">\${{ data.debtPaymentsCash | number: '1.2-2' }}</td></tr>
           <tr><td>+ Ingresos</td><td class="text-right">\${{ data.cashIncome | number: '1.2-2' }}</td></tr>
           <tr><td>- Retiros</td><td class="text-right">\${{ data.cashWithdrawals | number: '1.2-2' }}</td></tr>
           <tr class="f-w-600"><td>Efectivo esperado</td><td class="text-right">\${{ data.expectedCash | number: '1.2-2' }}</td></tr>

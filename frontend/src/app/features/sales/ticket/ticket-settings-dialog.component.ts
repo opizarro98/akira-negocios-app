@@ -71,13 +71,14 @@ function sampleSale(): Sale {
     saleId: 0, date: iso, status: 'PAID', branchId: -1, branchName: '', clientId: null,
     clientIdentification: '9999999999999', clientName: 'CONSUMIDOR FINAL', username: 'prueba',
     sellerName: 'Impresion de prueba', subtotalTaxed: 2.0, subtotalZero: 2.5, subtotal: 4.5, discountTotal: 0,
-    taxTotal: 0.3, total: 4.8, cashReceived: 5, change: 0.2, creditAmount: null, dueDate: null, remarks: null,
+    taxTotal: 0.3, total: 4.8, cashReceived: 5, change: 0.2, creditAmount: null, creditPending: null, dueDate: null, remarks: null,
+    voidedAt: null, voidedBy: null, voidReason: null,
     lines: [
       { productId: 1, productName: 'Leche entera 1L', barcode: null, quantity: 2, unitPrice: 1, unitPriceWithTax: 1.15,
         discount: 0, subtotal: 2, taxRate: 15, taxAmount: 0.3, total: 2.3 },
       { productId: 2, productName: 'Arroz blanco 2kg con un nombre largo para probar el corte de linea', barcode: null,
         quantity: 1, unitPrice: 2.5, unitPriceWithTax: 2.5, discount: 0, subtotal: 2.5, taxRate: 0, taxAmount: 0, total: 2.5 },
     ],
-    payments: [{ method: 'EFECTIVO', amount: 4.8, bankAccountId: null }],
+    payments: [{ method: 'EFECTIVO', amount: 4.8, bankAccountId: null, bankAccountLabel: null }],
   };
 }
