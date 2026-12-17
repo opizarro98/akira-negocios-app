@@ -1,0 +1,167 @@
+<div class="d-flex align-items-center flex-wrap gap-12 m-b-16">
+  <h5 class="f-s-18 f-w-600 m-0">Resumen del negocio</h5>
+  <mat-form-field appearance="outline" class="theme-select m-l-auto" style="width: 220px">
+    <mat-select [value]="branchId() ?? 0" (selectionChange)="selectBranch($event.value || null)" aria-label="Sucursal">
+      <mat-option [value]="0">Todas las sucursales</mat-option>
+      @for (b of branches(); track b.branchId) {
+        <mat-option [value]="b.branchId">{{ b.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <button mat-icon-button (click)="load()" matTooltip="Actualizar" aria-label="Actualizar">
+    <i-tabler name="refresh" class="icon-20 d-flex"></i-tabler>
+  </button>
+</div>
+
+@if (loading() && !data()) {
+  <mat-progress-bar mode="indeterminate" class="m-b-16"></mat-progress-bar>
+}
+
+@if (data(); as d) {
+<div class="row">
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Ventas de hoy" icon="currency-dollar" tone="primary" [value]="money(d.today.total)"
+      [delta]="todayDelta()" deltaLabel="vs. ayer"
+      [hint]="d.today.count + (d.today.count === 1 ? ' venta' : ' ventas')" />
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Ventas del mes" icon="chart-bar" tone="secondary" [value]="money(d.month.total)"
+      [delta]="monthDelta()" deltaLabel="vs. mismo periodo del mes pasado"
+      [hint]="d.month.count + ' ventas este mes'" />
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Clientes" icon="users" tone="success" [value]="'' + d.clients"
+      [hint]="'+' + d.newClientsThisMonth + ' nuevos este mes'" link="/clientes" linkText="Ver" />
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Por cobrar" icon="credit-card" [tone]="d.receivable.overdueCount ? 'error' : 'warning'"
+      [value]="money(d.receivable.amount)"
+      [hint]="d.receivable.overdueCount ? d.receivable.overdueCount + ' vencidas (' + money(d.receivable.overdueAmount) + ')' : d.receivable.count + (d.receivable.count === 1 ? ' deuda al dia' : ' deudas al dia')"
+      link="/cobros" linkText="Cobrar" />
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-8">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-start">
+          <div>
+            <mat-card-title>Ventas de los ultimos 14 dias</mat-card-title>
+            <mat-card-subtitle class="m-t-4">Cobrado en el momento y vendido a credito</mat-card-subtitle>
+          </div>
+        </div>
+        @let s = salesChart();
+        <apx-chart [series]="s.series" [chart]="s.chart" [xaxis]="s.xaxis" [yaxis]="s.yaxis" [colors]="s.colors"
+          [plotOptions]="s.plotOptions" [dataLabels]="s.dataLabels" [legend]="s.legend" [tooltip]="s.tooltip"
+          [grid]="s.grid" [stroke]="s.stroke" [fill]="s.fill"></apx-chart>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="col-lg-4">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <mat-card-title>Formas de pago</mat-card-title>
+        <mat-card-subtitle class="m-t-4">Ventas del mes</mat-card-subtitle>
+        @if (d.paymentMethods.length) {
+          @let p = paymentsChart();
+          <apx-chart [series]="p.series" [labels]="p.labels" [chart]="p.chart" [colors]="p.colors"
+            [plotOptions]="p.plotOptions" [dataLabels]="p.dataLabels" [legend]="p.legend" [tooltip]="p.tooltip"
+            [stroke]="p.stroke"></apx-chart>
+          <div class="dash-legend m-t-8">
+            @for (r of d.paymentMethods; track r.label; let i = $index) {
+              <div class="dash-legend-row">
+                <span class="dash-legend-dot" [style.background-color]="colors[i % colors.length]"></span>
+                <span>{{ paymentLabel(r.label) }}</span>
+                <span class="m-l-auto f-w-600">{{ money(r.amount) }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dash-empty">Aun no hay ventas este mes</div>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="cardWithShadow dash-card overflow-hidden">
+      <mat-card-content class="p-b-0">
+        <div class="d-flex align-items-center">
+          <div>
+            <mat-card-title>Ticket promedio hoy</mat-card-title>
+            <h4 class="f-s-24 f-w-600 m-t-8 m-b-0">{{ money(averageTicket()) }}</h4>
+          </div>
+          <span class="dash-kpi-icon rounded-circle d-flex align-items-center justify-content-center bg-light-primary text-primary m-l-auto">
+            <i-tabler name="receipt" class="icon-22 d-flex"></i-tabler>
+          </span>
+        </div>
+        <p class="f-s-14 text-muted m-t-8 m-b-0">Ventas de cada dia de este mes</p>
+      </mat-card-content>
+      @let m = monthChart();
+      <apx-chart [series]="m.series" [chart]="m.chart" [xaxis]="m.xaxis" [colors]="m.colors" [stroke]="m.stroke"
+        [fill]="m.fill" [tooltip]="m.tooltip" [dataLabels]="m.dataLabels"></apx-chart>
+    </mat-card>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-4">
+    <app-recent-sales [sales]="d.recentSales" title="Ultimas ventas" [showSeller]="true" />
+  </div>
+  <div class="col-lg-8">
+    <app-top-products [products]="d.topProducts" title="Productos mas vendidos" subtitle="Este mes, por monto vendido" />
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-6">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <mat-card-title>Ventas por vendedor</mat-card-title>
+        <mat-card-subtitle class="m-t-4">Este mes</mat-card-subtitle>
+        @if (d.sellers.length) {
+          @let v = sellersChart();
+          <apx-chart [series]="v.series" [chart]="v.chart" [xaxis]="v.xaxis" [yaxis]="v.yaxis" [colors]="v.colors"
+            [plotOptions]="v.plotOptions" [dataLabels]="v.dataLabels" [legend]="v.legend" [tooltip]="v.tooltip"
+            [grid]="v.grid"></apx-chart>
+        } @else {
+          <div class="dash-empty">Aun no hay ventas este mes</div>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="col-lg-6">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-center">
+          <mat-card-title>Cajas abiertas</mat-card-title>
+          <a mat-button color="primary" routerLink="/caja" class="m-l-auto">Ir a caja</a>
+        </div>
+        @for (c of d.openCash; track c.cashSessionId) {
+          <div class="dash-list-row">
+            <span class="dash-kpi-icon rounded-circle d-flex align-items-center justify-content-center bg-light-success text-success">
+              <i-tabler name="cash" class="icon-20 d-flex"></i-tabler>
+            </span>
+            <div style="min-width: 0">
+              <div class="f-w-600 f-s-14 text-truncate">{{ c.fullName }}</div>
+              <div class="f-s-12 text-muted">{{ c.branchName }}</div>
+            </div>
+            <span class="m-l-auto f-s-12 text-muted text-right">Abierta desde<br />{{ c.openedAt | date: 'dd/MM HH:mm' }}</span>
+          </div>
+        } @empty {
+          <div class="dash-empty">No hay cajas abiertas</div>
+        }
+
+        @if (d.lowStock) {
+          <a routerLink="/inventario" class="dash-list-row text-decoration-none m-t-8 rounded p-x-16 bg-light-warning" style="color: inherit">
+            <i-tabler name="alert-triangle" class="icon-20 d-flex"></i-tabler>
+            <span class="f-s-14"><b>{{ d.lowStock }}</b> {{ d.lowStock === 1 ? 'producto esta' : 'productos estan' }} en o bajo el stock minimo</span>
+            <i-tabler name="arrow-up-right" class="icon-18 d-flex m-l-auto"></i-tabler>
+          </a>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>
+}

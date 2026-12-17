@@ -29,6 +29,8 @@ export class ProductDialogComponent {
   readonly categories = signal<Category[]>([]);
   readonly suppliers = signal<Supplier[]>([]);
   readonly taxOptions = signal<number[]>([0, 15]);
+  /** Si la tienda controla vencimientos; si no, el campo se oculta (una fecha ya guardada se conserva). */
+  readonly trackExpiration = signal(true);
   readonly typeOptions: { value: ProductType; label: string }[] = [
     { value: 'NORMAL', label: 'Normal' },
     { value: 'SUBPRODUCTO', label: 'Subproducto' },
@@ -78,18 +80,20 @@ export class ProductDialogComponent {
         expirationDate: fromIsoDate(p.expirationDate),
       });
       this.addTaxOption(p.taxRate);
-    } else {
-      // Producto nuevo: IVA vigente de la empresa por defecto.
-      inject(CompanyService)
-        .get()
-        .subscribe({
-          next: (company) => {
+    }
+    inject(CompanyService)
+      .get()
+      .subscribe({
+        next: (company) => {
+          this.trackExpiration.set(company.trackExpiration);
+          if (!p) {
+            // Producto nuevo: IVA vigente de la empresa por defecto.
             this.addTaxOption(company.ivaRate);
             this.form.controls.taxRate.setValue(company.ivaRate);
-          },
-          error: () => undefined,
-        });
-    }
+          }
+        },
+        error: () => undefined,
+      });
   }
 
   private addTaxOption(rate: number): void {

@@ -1,27 +1,25 @@
-import { BreakpointObserver, MediaMatcher } from '@angular/cdk/layout';
-import { Component, OnInit, ViewChild, ViewEncapsulation, inject } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, OnDestroy, ViewChild, ViewEncapsulation, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { MatSidenav, MatSidenavContent } from '@angular/material/sidenav';
-import { CoreService } from 'src/app/services/core.service';
-
 import { filter } from 'rxjs/operators';
-import { NavigationEnd, Router } from '@angular/router';
-import { NavService } from '../../services/nav.service';
-import { RouterModule } from '@angular/router';
-import { MaterialModule } from 'src/app/material.module';
+import { MatSidenav, MatSidenavContent } from '@angular/material/sidenav';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { MaterialModule } from 'src/app/material.module';
+import { AuthService } from 'src/app/core/auth/auth.service';
 import { HeaderComponent } from './header/header.component';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { AppNavItemComponent } from './sidebar/nav-item/nav-item.component';
 import { navItems } from './sidebar/sidebar-data';
-import { AuthService } from 'src/app/core/auth/auth.service';
 
-
-const MOBILE_VIEW = 'screen and (max-width: 768px)';
-const TABLET_VIEW = 'screen and (min-width: 769px) and (max-width: 1024px)';
-
+/**
+ * Debajo de este ancho el menu lateral flota sobre el contenido y se abre con el boton de
+ * hamburguesa; desde este ancho queda fijo y siempre abierto. Un solo corte para todo: el boton,
+ * el modo del menu y el cierre al elegir una opcion.
+ */
+const OVERLAY_VIEW = '(max-width: 1023.98px)';
 
 @Component({
   selector: 'app-full',
@@ -33,87 +31,57 @@ const TABLET_VIEW = 'screen and (min-width: 769px) and (max-width: 1024px)';
     SidebarComponent,
     NgScrollbarModule,
     TablerIconsModule,
-    HeaderComponent
+    HeaderComponent,
   ],
   templateUrl: './full.component.html',
   styleUrls: [],
-  encapsulation: ViewEncapsulation.None
+  encapsulation: ViewEncapsulation.None,
 })
-export class FullComponent implements OnInit {
+export class FullComponent implements OnDestroy {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly breakpointObserver = inject(BreakpointObserver);
 
   /** Items visibles segun los roles del usuario. */
   navItems = navItems.filter((item) => !item.roles || this.auth.hasAnyRole(item.roles));
 
-  @ViewChild('leftsidenav')
-  public sidenav: MatSidenav;
-  resView = false;
+  @ViewChild('leftsidenav') sidenav?: MatSidenav;
   @ViewChild('content', { static: true }) content!: MatSidenavContent;
-  //get options from service
-  options = this.settings.getOptions();
-  private layoutChangesSubscription = Subscription.EMPTY;
-  private isMobileScreen = false;
-  private isContentWidthFixed = true;
-  private isCollapsedWidthFixed = false;
-  private htmlElement!: HTMLHtmlElement;
 
-  get isOver(): boolean {
-    return this.isMobileScreen;
-  }
+  /** true: el menu flota sobre el contenido (pantallas pequenas). */
+  isOver = this.breakpointObserver.isMatched(OVERLAY_VIEW);
 
+  private readonly subscriptions = new Subscription();
 
-  constructor(
-    private settings: CoreService,
-    private router: Router,
-    private breakpointObserver: BreakpointObserver,
-  ) {
-    this.htmlElement = document.querySelector('html')!;
-    this.layoutChangesSubscription = this.breakpointObserver
-      .observe([MOBILE_VIEW, TABLET_VIEW])
-      .subscribe((state) => {
-        // SidenavOpened must be reset true when layout changes
-        this.options.sidenavOpened = true;
-        this.isMobileScreen = state.breakpoints[MOBILE_VIEW];
-        if (this.options.sidenavCollapsed == false) {
-          this.options.sidenavCollapsed = state.breakpoints[TABLET_VIEW];
+  constructor() {
+    this.subscriptions.add(
+      this.breakpointObserver.observe(OVERLAY_VIEW).subscribe((state) => {
+        this.isOver = state.matches;
+        // Al cambiar de tamano el menu vuelve a su estado natural, aunque se haya cerrado antes:
+        // abierto en escritorio, cerrado en pantallas pequenas.
+        if (this.isOver) {
+          this.sidenav?.close();
+        } else {
+          this.sidenav?.open();
         }
-      });
+      })
+    );
 
-    // Initialize project theme with options
-
-
-    // This is for scroll to top
-    this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe((e) => {
+    this.subscriptions.add(
+      this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
         this.content.scrollTo({ top: 0 });
-      });
+      })
+    );
   }
 
-  ngOnInit(): void { }
-
-  ngOnDestroy() {
-    this.layoutChangesSubscription.unsubscribe();
+  /** Al elegir una opcion en pantallas pequenas el menu se cierra; en escritorio no se toca. */
+  closeIfOver(): void {
+    if (this.isOver) {
+      this.sidenav?.close();
+    }
   }
 
-  toggleCollapsed() {
-    this.isContentWidthFixed = false;
-    this.options.sidenavCollapsed = !this.options.sidenavCollapsed;
-    this.resetCollapsedState();
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
-
-  resetCollapsedState(timer = 400) {
-    setTimeout(() => this.settings.setOptions(this.options), timer);
-  }
-
-  onSidenavClosedStart() {
-    this.isContentWidthFixed = false;
-  }
-
-  onSidenavOpenedChange(isOpened: boolean) {
-    this.isCollapsedWidthFixed = !this.isOver;
-    this.options.sidenavOpened = isOpened;
-    //this.settings.setOptions(this.options);
-  }
-
 }

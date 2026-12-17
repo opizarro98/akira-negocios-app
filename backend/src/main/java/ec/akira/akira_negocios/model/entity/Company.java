@@ -53,4 +53,8 @@ public class Company extends Auditable {
     @Column(name = "iva_rate", nullable = false, precision = 5, scale = 2)
     @Comment("Tarifa de IVA por defecto en porcentaje (ej. 15.00)")
     private BigDecimal ivaRate;
+
+    @Column(name = "track_expiration", nullable = false)
+    @Comment("Si la tienda controla fechas de vencimiento de los productos")
+    private boolean trackExpiration = true;
 }

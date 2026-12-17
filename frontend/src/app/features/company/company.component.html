@@ -51,6 +51,13 @@
             @if (companyForm.controls.mobilePhone.hasError('pattern')) { <mat-error>Debe tener 10 digitos</mat-error> }
           </mat-form-field>
         </div>
+        <div class="col-12 m-b-16">
+          <mat-slide-toggle formControlName="trackExpiration" color="primary">Controlar fechas de vencimiento</mat-slide-toggle>
+          <p class="f-s-12 text-muted m-t-4 m-b-0">
+            Para tiendas con perecibles. Si se desactiva, el producto no pide la fecha y el inicio de
+            bodega no muestra los productos por vencer. Las fechas ya guardadas se conservan.
+          </p>
+        </div>
       </div>
       <button mat-flat-button color="primary" type="submit" [disabled]="savingCompany()">Guardar empresa</button>
     </form>

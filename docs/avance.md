@@ -179,5 +179,22 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
       firma electrónica (.p12) y habilitación en el ambiente de pruebas del SRI.
 - [ ] Compras a proveedor con ingreso de mercadería.
 - [ ] Reportes: ventas por día, producto y vendedor; stock bajo; cuentas por cobrar.
-- [ ] Dashboard con datos reales.
+- [x] Dashboard con datos reales en la pantalla de inicio, uno por rol (adelantado el 17 de diciembre):
+  - Administrador: ventas de hoy y del mes contra el periodo anterior, clientes, cuentas por cobrar,
+    ventas de 14 días (cobrado y a crédito), formas de pago, ticket promedio, últimas ventas,
+    productos más vendidos, ventas por vendedor, cajas abiertas y aviso de stock bajo. Filtro por sucursal.
+  - Vendedor: sus ventas de hoy, de la semana y del mes, su caja, lo cobrado hoy por forma de pago,
+    sus ventas a crédito pendientes, sus últimas ventas y lo que más vende.
+  - Bodega: productos activos, stock bajo, agotados, por vencer (30 días), entradas y salidas de
+    14 días, stock por categoría, productos para reponer, próximos a vencer, últimos movimientos y
+    proveedores por completar.
+  - El administrador puede ver los tres tableros; quien tiene varios roles cambia entre los suyos.
+  - Endpoints `GET /dashboard/admin`, `/dashboard/seller` y `/dashboard/warehouse`; gráficos con
+    ApexCharts (los de la plantilla). 1 prueba de integración nueva (32 en total).
+- [x] Control de fechas de vencimiento opcional por empresa (migración `V7`, interruptor en
+      Empresa y sucursales). Desactivado, el producto no pide la fecha y el inicio de bodega no
+      muestra los productos por vencer; las fechas guardadas se conservan.
+- [x] Menú lateral y barra superior: un solo corte de 1024 px (debajo, el menú flota y se abre con
+      la hamburguesa; desde ahí queda fijo y vuelve a aparecer al agrandar la ventana). La barra
+      superior quedó pegada arriba, con el título de la pantalla.
 - [ ] Imágenes Docker de backend y frontend para desplegar.

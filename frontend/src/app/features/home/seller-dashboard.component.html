@@ -1,0 +1,130 @@
+<div class="d-flex align-items-center flex-wrap gap-12 m-b-16">
+  <h5 class="f-s-18 f-w-600 m-0">Mis ventas</h5>
+  <button mat-icon-button class="m-l-auto" (click)="load()" matTooltip="Actualizar" aria-label="Actualizar">
+    <i-tabler name="refresh" class="icon-20 d-flex"></i-tabler>
+  </button>
+</div>
+
+@if (loading() && !data()) {
+  <mat-progress-bar mode="indeterminate" class="m-b-16"></mat-progress-bar>
+}
+
+@if (data(); as d) {
+<div class="row">
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Vendido hoy" icon="currency-dollar" tone="primary" [value]="money(d.today.total)"
+      [delta]="todayDelta()" deltaLabel="vs. ayer"
+      [hint]="d.today.count + (d.today.count === 1 ? ' venta' : ' ventas')" />
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Ticket promedio hoy" icon="receipt" tone="secondary" [value]="money(averageTicket())"
+      [hint]="d.today.count + (d.today.count === 1 ? ' venta hoy' : ' ventas hoy')" />
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Vendido este mes" icon="chart-bar" tone="success" [value]="money(d.month.total)"
+      [delta]="monthDelta()" deltaLabel="vs. mes pasado" [hint]="d.month.count + ' ventas'" />
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <!-- Mi caja: el estado del turno es lo primero que necesita el vendedor. -->
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content class="p-24">
+        <div class="d-flex align-items-start">
+          <div class="flex-1-auto">
+            <span class="f-s-14 text-muted">Mi caja</span>
+            @if (cash(); as c) {
+              <h4 class="f-s-24 f-w-600 m-t-8 m-b-0">{{ money(c.expectedCash) }}</h4>
+            } @else {
+              <h4 class="f-s-24 f-w-600 m-t-8 m-b-0">Cerrada</h4>
+            }
+          </div>
+          <span class="dash-kpi-icon rounded-circle d-flex align-items-center justify-content-center"
+            [class]="cash() ? 'bg-light-success text-success' : 'bg-light-warning text-warning'">
+            <i-tabler name="cash" class="icon-22 d-flex"></i-tabler>
+          </span>
+        </div>
+        <div class="d-flex align-items-center m-t-12 f-s-14">
+          @if (cash(); as c) {
+            <span class="text-muted">Efectivo esperado · desde {{ c.openedAt | date: 'HH:mm' }}</span>
+          } @else {
+            <span class="text-muted">Abrala para poder vender</span>
+          }
+          <a routerLink="/caja" class="m-l-auto text-primary text-decoration-none f-w-600">{{ cash() ? 'Ver' : 'Abrir' }}</a>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-8">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-start">
+          <div>
+            <mat-card-title>Mis ventas de la semana</mat-card-title>
+            <mat-card-subtitle class="m-t-4">Ultimos 7 dias</mat-card-subtitle>
+          </div>
+          <a mat-flat-button color="primary" routerLink="/vender" class="m-l-auto">
+            <span class="d-flex align-items-center gap-6"><i-tabler name="shopping-cart" class="icon-18 d-flex"></i-tabler>Nueva venta</span>
+          </a>
+        </div>
+        @let w = weekChart();
+        <apx-chart [series]="w.series" [chart]="w.chart" [xaxis]="w.xaxis" [yaxis]="w.yaxis" [colors]="w.colors"
+          [plotOptions]="w.plotOptions" [dataLabels]="w.dataLabels" [legend]="w.legend" [tooltip]="w.tooltip"
+          [grid]="w.grid" [stroke]="w.stroke" [fill]="w.fill"></apx-chart>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="col-lg-4">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <mat-card-title>Cobrado hoy</mat-card-title>
+        <mat-card-subtitle class="m-t-4">Por forma de pago</mat-card-subtitle>
+        @if (d.todayPayments.length) {
+          @let p = paymentsChart();
+          <apx-chart [series]="p.series" [labels]="p.labels" [chart]="p.chart" [colors]="p.colors"
+            [plotOptions]="p.plotOptions" [dataLabels]="p.dataLabels" [legend]="p.legend" [tooltip]="p.tooltip"
+            [stroke]="p.stroke"></apx-chart>
+          <div class="dash-legend m-t-8">
+            @for (r of d.todayPayments; track r.label; let i = $index) {
+              <div class="dash-legend-row">
+                <span class="dash-legend-dot" [style.background-color]="colors[i % colors.length]"></span>
+                <span>{{ paymentLabel(r.label) }}</span>
+                <span class="m-l-auto f-w-600">{{ money(r.amount) }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dash-empty">Aun no vende hoy</div>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-center">
+          <mat-card-title>Mis ventas a credito</mat-card-title>
+          <a mat-button color="primary" routerLink="/cobros" class="m-l-auto">Cobrar</a>
+        </div>
+        <h4 class="f-s-24 f-w-600 m-t-8 m-b-0">{{ money(d.receivable.amount) }}</h4>
+        <p class="f-s-14 text-muted m-t-4 m-b-0">
+          {{ d.receivable.count }} {{ d.receivable.count === 1 ? 'deuda pendiente' : 'deudas pendientes' }}
+          @if (d.receivable.overdueCount) {
+            · <span class="dash-text-bad f-w-600">{{ d.receivable.overdueCount }} vencidas ({{ money(d.receivable.overdueAmount) }})</span>
+          }
+        </p>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-4">
+    <app-recent-sales [sales]="d.recentSales" title="Mis ultimas ventas" />
+  </div>
+  <div class="col-lg-8">
+    <app-top-products [products]="d.topProducts" title="Lo que mas vendo" subtitle="Este mes, por monto vendido" />
+  </div>
+</div>
+}

@@ -1,0 +1,193 @@
+<div class="d-flex align-items-center flex-wrap gap-12 m-b-16">
+  <h5 class="f-s-18 f-w-600 m-0">Bodega</h5>
+  <mat-form-field appearance="outline" class="theme-select m-l-auto" style="width: 220px">
+    <mat-select [value]="branchId()" (selectionChange)="selectBranch($event.value)" aria-label="Sucursal">
+      @for (b of branches(); track b.branchId) {
+        <mat-option [value]="b.branchId">{{ b.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <button mat-icon-button (click)="load()" matTooltip="Actualizar" aria-label="Actualizar">
+    <i-tabler name="refresh" class="icon-20 d-flex"></i-tabler>
+  </button>
+</div>
+
+@if (loading() && !data()) {
+  <mat-progress-bar mode="indeterminate" class="m-b-16"></mat-progress-bar>
+}
+
+@if (data(); as d) {
+<div class="row">
+  @let kpiCol = d.trackExpiration ? 'col-sm-6 col-lg-3' : 'col-sm-6 col-lg-4';
+  <div [class]="kpiCol">
+    <app-kpi-card label="Productos activos" icon="package" tone="primary" [value]="'' + d.activeProducts"
+      [hint]="units(d.totalUnits) + ' en stock'" link="/productos" linkText="Ver" />
+  </div>
+  <div [class]="kpiCol">
+    <app-kpi-card label="Stock bajo" icon="alert-triangle" [tone]="d.lowStock ? 'warning' : 'success'" [value]="'' + d.lowStock"
+      hint="En o bajo el minimo" link="/inventario" linkText="Reponer" />
+  </div>
+  <div [class]="kpiCol">
+    <app-kpi-card label="Sin stock" icon="package-off" [tone]="d.outOfStock ? 'error' : 'success'" [value]="'' + d.outOfStock"
+      hint="Productos agotados" />
+  </div>
+  @if (d.trackExpiration) {
+  <div class="col-sm-6 col-lg-3">
+    <app-kpi-card label="Por vencer" icon="hourglass" [tone]="d.expiringSoon ? 'warning' : 'success'" [value]="'' + d.expiringSoon"
+      hint="En los proximos 30 dias" />
+  </div>
+  }
+</div>
+
+@if (d.incompleteSuppliers) {
+  <a routerLink="/proveedores" class="d-flex align-items-center gap-12 p-16 m-b-24 rounded bg-light-warning text-decoration-none" style="color: inherit">
+    <i-tabler name="truck" class="icon-20 d-flex"></i-tabler>
+    <span class="f-s-14">
+      <b>{{ d.incompleteSuppliers }}</b> {{ d.incompleteSuppliers === 1 ? 'proveedor creado' : 'proveedores creados' }}
+      al importar productos {{ d.incompleteSuppliers === 1 ? 'tiene' : 'tienen' }} datos por completar
+    </span>
+    <i-tabler name="arrow-up-right" class="icon-18 d-flex m-l-auto"></i-tabler>
+  </a>
+}
+
+<div class="row">
+  <div class="col-lg-8">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-start flex-wrap gap-12">
+          <div>
+            <mat-card-title>Entradas y salidas</mat-card-title>
+            <mat-card-subtitle class="m-t-4">Unidades por dia, ultimos 14 dias</mat-card-subtitle>
+          </div>
+          <div class="d-flex gap-12 m-l-auto f-s-14">
+            <span class="p-x-12 p-y-4 rounded bg-light-primary"><b>+{{ d.unitsInToday }}</b> entraron hoy</span>
+            <span class="p-x-12 p-y-4 rounded bg-light-secondary"><b>-{{ d.unitsOutToday }}</b> salieron hoy</span>
+          </div>
+        </div>
+        @let m = movementsChart();
+        <apx-chart [series]="m.series" [chart]="m.chart" [xaxis]="m.xaxis" [yaxis]="m.yaxis" [colors]="m.colors"
+          [plotOptions]="m.plotOptions" [dataLabels]="m.dataLabels" [legend]="m.legend" [tooltip]="m.tooltip"
+          [grid]="m.grid" [stroke]="m.stroke" [fill]="m.fill"></apx-chart>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="col-lg-4">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <mat-card-title>Stock por categoria</mat-card-title>
+        <mat-card-subtitle class="m-t-4">{{ d.branchName }}</mat-card-subtitle>
+        @if (categories().length) {
+          @let c = categoryChart();
+          <apx-chart [series]="c.series" [labels]="c.labels" [chart]="c.chart" [colors]="c.colors"
+            [plotOptions]="c.plotOptions" [dataLabels]="c.dataLabels" [legend]="c.legend" [tooltip]="c.tooltip"
+            [stroke]="c.stroke"></apx-chart>
+          <div class="dash-legend m-t-8">
+            @for (r of categories(); track r.label; let i = $index) {
+              <div class="dash-legend-row">
+                <span class="dash-legend-dot" [style.background-color]="colors[i % colors.length]"></span>
+                <span class="text-truncate">{{ r.label }}</span>
+                <span class="f-s-12 text-muted">{{ r.count }} prod.</span>
+                <span class="m-l-auto f-w-600">{{ units(r.amount) }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dash-empty">No hay stock en esta sucursal</div>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-lg-6">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-center">
+          <div>
+            <mat-card-title>Productos para reponer</mat-card-title>
+            <mat-card-subtitle class="m-t-4">Los mas lejos de su stock minimo</mat-card-subtitle>
+          </div>
+          <a mat-button color="primary" routerLink="/inventario" class="m-l-auto">Inventario</a>
+        </div>
+        @for (p of d.lowStockItems; track p.productId) {
+          <div class="dash-list-row">
+            <div style="min-width: 0; flex: 1 1 auto">
+              <div class="f-w-600 f-s-14 text-truncate">{{ p.name }}</div>
+              <div class="f-s-12 text-muted">{{ p.category }}</div>
+            </div>
+            <div style="width: 120px">
+              <div class="dash-bar"><span [style.width.%]="coverage(p)" [style.background-color]="colors[0]"></span></div>
+            </div>
+            <span class="f-s-14 text-right" style="min-width: 72px">
+              <b [class.dash-text-bad]="p.stock <= 0">{{ p.stock }}</b> <span class="text-muted">/ {{ p.minimum }}</span>
+            </span>
+          </div>
+        } @empty {
+          <div class="dash-empty">Todo el stock esta sobre el minimo</div>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    @if (d.expiring.length) {
+      <mat-card class="cardWithShadow dash-card">
+        <mat-card-content>
+          <mat-card-title>Proximos a vencer</mat-card-title>
+          <mat-card-subtitle class="m-t-4">Con stock en la sucursal</mat-card-subtitle>
+          @for (p of d.expiring; track p.productId) {
+            @let left = daysLeft(p.expirationDate);
+            <div class="dash-list-row">
+              <span class="dash-kpi-icon rounded-circle d-flex align-items-center justify-content-center"
+                [class]="left < 0 ? 'bg-light-error text-error' : 'bg-light-warning text-warning'">
+                <i-tabler name="hourglass" class="icon-20 d-flex"></i-tabler>
+              </span>
+              <div style="min-width: 0; flex: 1 1 auto">
+                <div class="f-w-600 f-s-14 text-truncate">{{ p.name }}</div>
+                <div class="f-s-12 text-muted">{{ p.stock }} en stock · vence {{ p.expirationDate | date: 'dd/MM/yyyy' }}</div>
+              </div>
+              <span class="dash-status" [class]="left < 0 ? 'bg-light-error dash-text-bad' : 'bg-light-warning'">
+                {{ left < 0 ? 'Vencido' : left === 0 ? 'Hoy' : left === 1 ? 'Manana' : left + ' dias' }}
+              </span>
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+
+  <div class="col-lg-6">
+    <mat-card class="cardWithShadow dash-card">
+      <mat-card-content>
+        <div class="d-flex align-items-center">
+          <div>
+            <mat-card-title>Ultimos movimientos</mat-card-title>
+            <mat-card-subtitle class="m-t-4">{{ d.movementsToday }} {{ d.movementsToday === 1 ? 'movimiento' : 'movimientos' }} hoy</mat-card-subtitle>
+          </div>
+        </div>
+        @if (d.recentMovements.length) {
+          <div class="timeline m-t-24">
+            @for (mv of d.recentMovements; track mv.movementId) {
+              <div class="timeline-item d-flex overflow-hidden">
+                <div class="time text-right f-s-14">{{ mv.date | date: 'dd/MM HH:mm' }}</div>
+                <div class="point d-flex align-items-center">
+                  <span class="timeline-badge m-y-8" [class]="mv.type === 'ENTRADA' ? 'border-primary' : 'border-accent'"></span>
+                  <span class="timeline-border d-block"></span>
+                </div>
+                <div class="desc" style="min-width: 0">
+                  <span class="d-block f-s-14 f-w-600 lh-20 text-truncate">
+                    {{ mv.type === 'ENTRADA' ? '+' : '-' }}{{ mv.quantity }} · {{ mv.product }}
+                  </span>
+                  <span class="d-block f-s-12 text-muted text-truncate">{{ mv.reason }} · {{ mv.username }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="dash-empty">Todavia no hay movimientos en esta sucursal</div>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>
+}

@@ -19,5 +19,7 @@ public record CompanyRequest(
         @Size(max = 255, message = "Maximo 255 caracteres") String logo,
         @NotNull(message = "La tarifa de IVA es obligatoria")
         @DecimalMin(value = "0.00", message = "La tarifa no puede ser negativa")
-        @DecimalMax(value = "100.00", message = "La tarifa no puede superar 100") BigDecimal ivaRate) {
+        @DecimalMax(value = "100.00", message = "La tarifa no puede superar 100") BigDecimal ivaRate,
+        /** Si la tienda controla fechas de vencimiento; null conserva el valor actual. */
+        Boolean trackExpiration) {
 }

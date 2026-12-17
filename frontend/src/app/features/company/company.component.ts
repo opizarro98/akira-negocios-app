@@ -30,6 +30,7 @@ export class CompanyComponent implements OnInit {
     conventionalPhone: ['', Validators.pattern(/^\d{6,10}$/)],
     mobilePhone: ['', Validators.pattern(/^\d{10}$/)],
     ivaRate: [15, [Validators.required, Validators.min(0), Validators.max(100)]],
+    trackExpiration: [true],
   });
 
   readonly branches = signal<Branch[]>([]);
@@ -80,6 +81,7 @@ export class CompanyComponent implements OnInit {
         mobilePhone: blankToNull(v.mobilePhone),
         logo: null,
         ivaRate: v.ivaRate,
+        trackExpiration: v.trackExpiration,
       })
       .subscribe({
         next: () => {

@@ -510,6 +510,108 @@ class SaleIntegrationTest extends AbstractIntegrationTest {
         assertStock(admin, branchId, "Pan anula", 50 - 5);
     }
 
+    @Test
+    void dashboards() throws Exception {
+        String admin = adminAuth();
+        send(put("/company"), admin, """
+                {"name":"Akira Market","ruc":"0190000000001","address":"Cuenca","ivaRate":15}
+                """).andExpect(status().isOk());
+        long branchId = id(send(post("/branches"), admin, "{\"name\":\"Sucursal Tablero\",\"address\":\"Centro\"}")
+                .andExpect(status().isCreated()), "branchId");
+        long categoryId = id(send(post("/categories"), admin, "{\"name\":\"Varios tablero\"}")
+                .andExpect(status().isCreated()), "categoryId");
+        long milk = product(admin, "Leche tablero", "1.00", "15", categoryId);
+        product(admin, "Azucar tablero", "2.00", "0", categoryId);
+        stockIn(admin, branchId, milk, 10);
+        openCash(admin, branchId, "0");
+
+        sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":2}],"payments":[{"method":"EFECTIVO","amount":2.30}]}
+                """.formatted(branchId, milk)).andExpect(status().isCreated());
+        long clientId = id(send(post("/clients"), admin, """
+                {"person":{"identification":"0107676767","firstName":"Rosa","lastName":"Tablero"},"creditLimit":10}
+                """).andExpect(status().isCreated()), "clientId");
+        sell(admin, """
+                {"branchId":%d,"clientId":%d,"lines":[{"productId":%d,"quantity":1}],"credit":true,"creditDays":15}
+                """.formatted(branchId, clientId, milk)).andExpect(status().isCreated());
+        long voided = id(sell(admin, """
+                {"branchId":%d,"lines":[{"productId":%d,"quantity":4}],"payments":[{"method":"TARJETA","amount":4.60}]}
+                """.formatted(branchId, milk)).andExpect(status().isCreated()), "saleId");
+        send(post("/sales/" + voided + "/void"), admin, "{\"reason\":\"Prueba\"}").andExpect(status().isOk());
+
+        // Administrador, filtrado por sucursal: la venta anulada no cuenta.
+        mvc.perform(get("/dashboard/admin").param("branchId", String.valueOf(branchId))
+                .header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.today.count").value(2))
+                .andExpect(jsonPath("$.today.total").value(3.45))
+                .andExpect(jsonPath("$.receivable.count").value(1))
+                .andExpect(jsonPath("$.receivable.amount").value(1.15))
+                .andExpect(jsonPath("$.receivable.overdueCount").value(0))
+                .andExpect(jsonPath("$.last14Days.length()").value(14))
+                .andExpect(jsonPath("$.last14Days[13].total").value(3.45))
+                .andExpect(jsonPath("$.last14Days[13].credit").value(1.15))
+                .andExpect(jsonPath("$.paymentMethods[0].label").value("EFECTIVO"))
+                .andExpect(jsonPath("$.paymentMethods[1].label").value("CREDITO"))
+                .andExpect(jsonPath("$.paymentMethods.length()").value(2))
+                .andExpect(jsonPath("$.topProducts[0].name").value("Leche tablero"))
+                .andExpect(jsonPath("$.topProducts[0].quantity").value(3))
+                .andExpect(jsonPath("$.sellers[0].amount").value(3.45))
+                .andExpect(jsonPath("$.recentSales[0].saleId").value(voided))
+                .andExpect(jsonPath("$.recentSales[0].status").value("ANULADA"))
+                .andExpect(jsonPath("$.recentSales[1].clientName").value("Rosa Tablero"))
+                .andExpect(jsonPath("$.openCash.length()").value(1));
+
+        // Vendedor: solo lo suyo.
+        mvc.perform(get("/dashboard/seller").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.today.count").value(2))
+                .andExpect(jsonPath("$.last7Days.length()").value(7))
+                .andExpect(jsonPath("$.receivable.amount").value(1.15))
+                .andExpect(jsonPath("$.todayPayments.length()").value(2));
+
+        // Bodega: sin branchId usa la sucursal del empleado.
+        send(post("/employees"), admin, """
+                {"person":{"identification":"0107878787","firstName":"Luis","lastName":"Bodega"},
+                 "hireDate":"2026-12-01","status":"ACTIVO","branchId":%d,
+                 "username":"bodegatablero","password":"Bodega1234","roles":["BODEGUERO"]}
+                """.formatted(branchId)).andExpect(status().isCreated());
+        String keeper = bearer(token("bodegatablero", "Bodega1234"));
+        mvc.perform(get("/dashboard/warehouse").header(HttpHeaders.AUTHORIZATION, keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.branchId").value(branchId))
+                .andExpect(jsonPath("$.branchName").value("Sucursal Tablero"))
+                .andExpect(jsonPath("$.totalUnits").value(7))
+                .andExpect(jsonPath("$.last14Days.length()").value(14))
+                .andExpect(jsonPath("$.unitsInToday").value(14))
+                .andExpect(jsonPath("$.unitsOutToday").value(7))
+                .andExpect(jsonPath("$.recentMovements[0].type").value("ENTRADA"))
+                .andExpect(jsonPath("$.lowStockItems[?(@.name == 'Azucar tablero')].stock").value(0))
+                .andExpect(jsonPath("$.stockByCategory[?(@.label == 'Varios tablero')].amount").value(7));
+        // Una tienda que no controla vencimientos no los ve en el tablero.
+        mvc.perform(get("/dashboard/warehouse").header(HttpHeaders.AUTHORIZATION, keeper))
+                .andExpect(jsonPath("$.trackExpiration").value(true));
+        send(put("/company"), admin, """
+                {"name":"Akira Market","ruc":"0190000000001","address":"Cuenca","ivaRate":15,"trackExpiration":false}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.trackExpiration").value(false));
+        mvc.perform(get("/dashboard/warehouse").header(HttpHeaders.AUTHORIZATION, keeper))
+                .andExpect(jsonPath("$.trackExpiration").value(false))
+                .andExpect(jsonPath("$.expiringSoon").value(0))
+                .andExpect(jsonPath("$.expiring.length()").value(0));
+        // Sin el campo se conserva el valor guardado.
+        send(put("/company"), admin, """
+                {"name":"Akira Market","ruc":"0190000000001","address":"Cuenca","ivaRate":15}
+                """).andExpect(jsonPath("$.trackExpiration").value(false));
+        send(put("/company"), admin, """
+                {"name":"Akira Market","ruc":"0190000000001","address":"Cuenca","ivaRate":15,"trackExpiration":true}
+                """).andExpect(jsonPath("$.trackExpiration").value(true));
+
+        mvc.perform(get("/dashboard/admin").header(HttpHeaders.AUTHORIZATION, keeper))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/dashboard/seller").header(HttpHeaders.AUTHORIZATION, keeper))
+                .andExpect(status().isForbidden());
+    }
+
     // ---- helpers ----
 
     private ResultActions openCash(String auth, long branchId, String amount) throws Exception {

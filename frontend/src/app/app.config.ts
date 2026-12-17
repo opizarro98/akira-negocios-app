@@ -32,6 +32,14 @@ import {
   IconUsers,
   IconUpload,
   IconX,
+  IconArrowUpRight,
+  IconArrowDownRight,
+  IconCurrencyDollar,
+  IconChartBar,
+  IconPackageOff,
+  IconHourglass,
+  IconRefresh,
+  IconLayoutDashboard,
 } from 'angular-tabler-icons/icons';
 import { NgScrollbarModule } from 'ngx-scrollbar';
 
@@ -82,6 +90,14 @@ export const appConfig: ApplicationConfig = {
         IconUser,
         IconUsers,
         IconX,
+        IconArrowUpRight,
+        IconArrowDownRight,
+        IconCurrencyDollar,
+        IconChartBar,
+        IconPackageOff,
+        IconHourglass,
+        IconRefresh,
+        IconLayoutDashboard,
       }),
       NgScrollbarModule
     ),

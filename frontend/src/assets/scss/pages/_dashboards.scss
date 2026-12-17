@@ -126,3 +126,132 @@
     right: 16px;
     top: -21px;
 }
+// ---------------------------------------------------------------- tableros de inicio
+
+// Texto secundario (se usaba en varias pantallas sin estar definido).
+.text-muted {
+    color: #5a6a85;
+}
+
+.text-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// Saludo de la parte superior: degradado suave del color de la marca.
+.dash-hero {
+    background: linear-gradient(120deg, var(--mat-sys-primary-fixed-dim) 0%, rgba(68, 183, 247, 0.12) 100%);
+    box-shadow: none !important;
+
+    .dash-hero-icon {
+        width: 64px;
+        height: 64px;
+        flex-shrink: 0;
+        background-color: var(--mat-sys-primary);
+        color: #fff;
+    }
+}
+
+.dash-card {
+    margin-bottom: 24px;
+
+    .mat-mdc-card-content {
+        padding: 24px !important;
+    }
+}
+
+// Leyenda en HTML: punto de color + etiqueta + valor (el valor va en color de texto, no de la serie).
+.dash-legend {
+    .dash-legend-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        font-size: 14px;
+    }
+
+    .dash-legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+}
+
+// Barra de progreso fina para tablas (participacion, stock contra minimo).
+.dash-bar {
+    height: 6px;
+    border-radius: 3px;
+    background-color: rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+    min-width: 80px;
+
+    span {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+    }
+}
+
+.dash-empty {
+    padding: 32px 0;
+    text-align: center;
+    color: #5a6a85;
+    font-size: 14px;
+}
+
+.dash-status {
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.dash-list-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+
+    &:last-child {
+        border-bottom: none;
+    }
+}
+
+.gap-6 {
+    gap: 6px;
+}
+
+.dash-kpi-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+}
+
+.dash-kpi-delta {
+    padding: 2px 6px;
+    gap: 2px;
+}
+
+.flex-1-auto {
+    flex: 1 1 auto;
+}
+
+// El verde de la plantilla no se lee como texto sobre su fondo claro; se oscurece solo aqui.
+html .dash-kpi-delta.text-success,
+html .dash-text-good {
+    color: #0b7f6b !important;
+}
+
+html .dash-kpi-delta.text-error,
+html .dash-text-bad {
+    color: #c4391d !important;
+}
+
+// La plantilla recorta el ultimo elemento de la linea de tiempo a 25px; aqui tiene dos lineas.
+.dash-card .timeline .timeline-item:last-child {
+    height: auto;
+}

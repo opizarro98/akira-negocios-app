@@ -12,6 +12,8 @@ export interface Company {
   mobilePhone: string | null;
   logo: string | null;
   ivaRate: number;
+  /** Si la tienda controla fechas de vencimiento de los productos. */
+  trackExpiration: boolean;
 }
 
 export type CompanyRequest = Omit<Company, 'companyId'>;

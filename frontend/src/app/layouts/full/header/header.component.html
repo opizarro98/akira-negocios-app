@@ -1,8 +1,12 @@
 <mat-toolbar class="topbar gap-10">
-  <!-- Menu en movil -->
-  <button mat-icon-button (click)="toggleMobileNav.emit()" class="d-flex d-lg-none justify-content-center">
+  <!-- Boton del menu: solo cuando el menu lateral flota (pantallas pequenas). -->
+  @if (showToggle) {
+  <button mat-icon-button (click)="toggleMobileNav.emit()" class="d-flex justify-content-center" aria-label="Abrir menu">
     <i-tabler name="menu-2" class="icon-20 d-flex"></i-tabler>
   </button>
+  }
+
+  <h1 class="topbar-title f-s-18 f-w-600 m-0 text-truncate">{{ pageTitle() }}</h1>
 
   <span class="flex-1-auto"></span>
 
