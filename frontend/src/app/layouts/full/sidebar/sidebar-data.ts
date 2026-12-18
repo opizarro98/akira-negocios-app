@@ -18,6 +18,7 @@ export const navItems: NavItem[] = [
   { displayName: 'Productos', iconName: 'package', route: '/productos' },
   { displayName: 'Categorias', iconName: 'category', route: '/categorias' },
   { displayName: 'Inventario', iconName: 'building-warehouse', route: '/inventario' },
+  { displayName: 'Compras', iconName: 'truck-delivery', route: '/compras', roles: ['ADMINISTRADOR', 'BODEGUERO'] },
 
   { navCap: 'Contactos' },
   { displayName: 'Clientes', iconName: 'user', route: '/clientes' },

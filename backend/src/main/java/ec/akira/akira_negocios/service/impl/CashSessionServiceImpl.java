@@ -176,12 +176,18 @@ public class CashSessionServiceImpl implements CashSessionService {
     @Override
     @Transactional
     public void refundCash(User user, BigDecimal amount, String reason) {
+        withdrawCash(user, amount, reason, "devolver");
+    }
+
+    @Override
+    @Transactional
+    public CashSession withdrawCash(User user, BigDecimal amount, String reason, String verb) {
         CashSession session = cashSessionRepo.lockByUserAndStatus(user.getUserId(), StatusCashSessionEnum.ABIERTA)
-                .orElseThrow(() -> new BusinessException("Abra su caja para devolver $" + money(amount)
+                .orElseThrow(() -> new BusinessException("Abra su caja para " + verb + " $" + money(amount)
                         + " en efectivo"));
         BigDecimal available = totals(session).expectedCash();
         if (money(amount).compareTo(available) > 0) {
-            throw new BusinessException("No hay suficiente efectivo en su caja para devolver $" + money(amount)
+            throw new BusinessException("No hay suficiente efectivo en su caja para " + verb + " $" + money(amount)
                     + ": disponible $" + available);
         }
         CashMovement movement = new CashMovement();
@@ -191,6 +197,7 @@ public class CashSessionServiceImpl implements CashSessionService {
         movement.setReason(reason);
         movement.setDate(LocalDateTime.now());
         cashMovementRepo.save(movement);
+        return session;
     }
 
     // ---- apoyo ----

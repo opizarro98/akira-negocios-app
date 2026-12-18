@@ -1,6 +1,6 @@
 # Avance del proyecto
 
-Última actualización: 17 de diciembre de 2026.
+Última actualización: 18 de diciembre de 2026.
 
 El objetivo inmediato es un **MVP que permita hacer una venta real en una sucursal**
 (fases 0 a 2). La facturación electrónica del SRI y los reportes van en la fase 3,
@@ -177,7 +177,22 @@ Cada módulo tiene backend (DTO, servicio, endpoints, pruebas) y pantalla.
 
 - [ ] Facturación electrónica SRI: XML, firma, envío y RIDE en PDF. Requiere RUC activo,
       firma electrónica (.p12) y habilitación en el ambiente de pruebas del SRI.
-- [ ] Compras a proveedor con ingreso de mercadería.
+- [x] Compras a proveedor con ingreso de mercadería (`/purchases`, pantallas `/compras` y `/compras/nueva`,
+      migración `V8`):
+  - La factura del proveedor (número opcional, fecha, sucursal) ingresa el stock en una sola transacción,
+    con su movimiento en el kardex ("Compra #N - Factura X"). La misma factura del mismo proveedor no se
+    registra dos veces.
+  - El precio de compra de cada producto pasa a ser el de la última factura; se guarda el costo anterior y
+    la pantalla avisa si el margen sobre el precio de venta queda bajo 15 %. Si el producto no tenía
+    proveedor habitual, queda este.
+  - Contado o crédito. Al contado se elige la forma de pago y, en efectivo, si sale de la caja abierta (se
+    registra como retiro y el arqueo cuadra). A crédito vence según los días de crédito del proveedor (30
+    si no tiene) y queda en cuentas por pagar.
+  - Cuentas por pagar: total pendiente y vencido, filtro "Solo por pagar" y pagos parciales con detalle.
+  - Administrador y bodeguero registran compras (el bodeguero solo en su sucursal); solo el administrador
+    registra los pagos. El vendedor no ve compras.
+  - La compra en curso sobrevive a una recarga. 1 prueba de integración nueva (33 en total).
+  - Pendiente: anular una compra registrada por error (hoy se corrige con una salida manual de inventario).
 - [ ] Reportes: ventas por día, producto y vendedor; stock bajo; cuentas por cobrar.
 - [x] Dashboard con datos reales en la pantalla de inicio, uno por rol (adelantado el 17 de diciembre):
   - Administrador: ventas de hoy y del mes contra el periodo anterior, clientes, cuentas por cobrar,

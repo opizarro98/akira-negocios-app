@@ -88,3 +88,13 @@ Los listados que pueden crecer (clientes, productos, stock, movimientos) usan `p
 0) y `size` (máximo 100) y devuelven
 `{ content, page, size, totalElements, totalPages }`. Los catálogos pequeños (categorías,
 sucursales, proveedores, empleados) devuelven la lista completa.
+
+## 2026-12-18 · Compras: último costo y pagos ligados a la compra
+
+El precio de compra del producto es el de la última factura (no un promedio ponderado): es lo que el
+dueño compara con la factura y es fácil de explicar. Cada línea guarda el costo anterior para ver los
+cambios. Las cuentas por pagar viven en la misma compra (`pending_amount`, `due_date`, estado
+`PAGADA`/`PENDIENTE`) y cada pago es un `supplier_payment` ligado a ella, en lugar de una tabla de
+deudas aparte como la de clientes. Pagar en efectivo desde la caja es opcional: si se marca, se
+registra un retiro en la caja abierta de quien paga; si no, se entiende que se pagó con dinero de otro
+lado (banco o dueño) y la caja no cambia.

@@ -44,6 +44,20 @@ export const routes: Routes = [
         loadComponent: () => import('./features/sales/sales.component').then((m) => m.SalesComponent),
       },
       {
+        path: 'compras',
+        title: 'Compras',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRADOR', 'BODEGUERO'] },
+        loadComponent: () => import('./features/purchases/purchases.component').then((m) => m.PurchasesComponent),
+      },
+      {
+        path: 'compras/nueva',
+        title: 'Nueva compra',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMINISTRADOR', 'BODEGUERO'] },
+        loadComponent: () => import('./features/purchases/purchase-form.component').then((m) => m.PurchaseFormComponent),
+      },
+      {
         path: 'productos',
         title: 'Productos',
         loadComponent: () => import('./features/products/products.component').then((m) => m.ProductsComponent),

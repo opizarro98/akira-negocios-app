@@ -48,4 +48,10 @@ public interface CashSessionService {
      * Falla si no tiene caja abierta o si no alcanza el efectivo.
      */
     void refundCash(User user, BigDecimal amount, String reason);
+
+    /**
+     * Saca efectivo de la caja abierta del usuario como retiro con el motivo y devuelve la caja.
+     * verb completa los mensajes de error ("Abra su caja para {verb} $X en efectivo").
+     */
+    CashSession withdrawCash(User user, BigDecimal amount, String reason, String verb);
 }

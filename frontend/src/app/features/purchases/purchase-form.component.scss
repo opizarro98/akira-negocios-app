@@ -1,0 +1,130 @@
+.field-note {
+  margin: -12px 0 16px 16px;
+  font-size: 12px;
+  color: #5a6a85;
+}
+
+.grow {
+  flex: 1 1 0;
+}
+
+// Lineas: tabla en escritorio, tarjetas en movil.
+.lines {
+  font-size: 14px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 120px 96px 72px 44px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border-bottom: 1px solid #f2f4f7;
+
+  &.just-added {
+    background: rgba(93, 135, 255, 0.06);
+  }
+}
+
+.line-head {
+  font-weight: 500;
+  color: #5a6a85;
+  border-bottom-color: #e5eaef;
+  white-space: nowrap;
+}
+
+.cell-label {
+  display: none;
+}
+
+.cell-num {
+  display: block;
+  margin: 0;
+}
+
+.cell-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #dfe5ef;
+  border-radius: 8px;
+  font: inherit;
+  text-align: right;
+  background: #fff;
+  -moz-appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  &:focus {
+    outline: 2px solid #5d87ff;
+    outline-offset: -1px;
+    border-color: transparent;
+  }
+}
+
+.cell-total {
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .line-head {
+    display: none;
+  }
+
+  .line {
+    grid-template-columns: 1fr 1fr 1fr 44px;
+    grid-template-areas:
+      'product product product product'
+      'qty cost total remove'
+      'margin margin margin margin';
+    gap: 8px 12px;
+    padding: 12px 4px;
+  }
+
+  .cell-product { grid-area: product; }
+  .cell-qty { grid-area: qty; }
+  .cell-cost { grid-area: cost; }
+  .cell-total { grid-area: total; }
+  .cell-margin { grid-area: margin; text-align: left; }
+  .cell-remove { grid-area: remove; align-self: end; }
+
+  .cell-label {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 400;
+    color: #5a6a85;
+    text-align: left;
+  }
+
+  .cell-margin .cell-label {
+    display: inline;
+    margin-right: 6px;
+  }
+
+  .cell-total {
+    text-align: left;
+    align-self: end;
+    padding-bottom: 8px;
+  }
+}
+
+.total-row {
+  border-top: 1px solid #e5eaef;
+  padding-top: 12px;
+}
+
+.save-btn {
+  height: 48px;
+  font-size: 16px;
+}
+
+@media (min-width: 992px) {
+  .summary {
+    position: sticky;
+    top: 96px;
+  }
+}

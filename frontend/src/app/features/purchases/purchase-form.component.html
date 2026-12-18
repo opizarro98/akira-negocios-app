@@ -1,0 +1,218 @@
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-12 m-b-16">
+  <a mat-button routerLink="/compras">
+    <span class="d-flex align-items-center"><i-tabler name="arrow-left" class="icon-18 m-r-4"></i-tabler>Compras</span>
+  </a>
+  @if (lines().length) {
+  <button mat-button color="warn" type="button" (click)="discard()">Descartar compra</button>
+  }
+</div>
+
+<div class="row">
+  <div class="col-lg-8">
+    <!-- Datos de la factura -->
+    <mat-card class="cardWithShadow">
+      <mat-card-content class="p-24" [formGroup]="header">
+        <h5 class="f-s-16 f-w-600 m-t-0 m-b-16">Factura del proveedor</h5>
+        <div class="row">
+          <div class="col-md-7">
+            <mat-form-field appearance="outline" class="w-100" color="primary">
+              <mat-label>Proveedor</mat-label>
+              <i-tabler matPrefix name="truck" class="icon-20 m-l-8 m-r-4 d-flex"></i-tabler>
+              <input matInput formControlName="supplier" [matAutocomplete]="supplierAuto" autocomplete="off" />
+              <mat-autocomplete #supplierAuto="matAutocomplete" [displayWith]="supplierLabel">
+                @for (s of supplierOptions(); track s.supplierId) {
+                <mat-option [value]="s">
+                  {{ s.companyName }} <span class="text-muted f-s-12">{{ s.person.identification }}</span>
+                </mat-option>
+                } @empty {
+                <mat-option disabled>Sin proveedores. Registrelo en Proveedores.</mat-option>
+                }
+              </mat-autocomplete>
+            </mat-form-field>
+            @if (supplier(); as s) {
+            <p class="field-note">{{ s.creditDays ? s.creditDays + ' dias de credito' : 'Sin dias de credito' }}
+              @if (s.missingData.length) { · <span class="text-warning">faltan datos en su ficha</span> }
+            </p>
+            }
+          </div>
+          <div class="col-md-5">
+            @if (fixedBranch) {
+            <p class="f-s-14 m-t-16">Ingresa a: <strong>{{ fixedBranchName }}</strong></p>
+            } @else {
+            <mat-form-field appearance="outline" class="w-100" color="primary">
+              <mat-label>Sucursal donde ingresa</mat-label>
+              <mat-select formControlName="branchId">
+                @for (b of branches(); track b.branchId) { <mat-option [value]="b.branchId">{{ b.name }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            }
+          </div>
+          <div class="col-md-7">
+            <mat-form-field appearance="outline" class="w-100" color="primary">
+              <mat-label>Numero de factura (opcional)</mat-label>
+              <input matInput formControlName="invoiceNumber" placeholder="001-001-000000123" maxlength="50" />
+            </mat-form-field>
+          </div>
+          <div class="col-md-5">
+            <mat-form-field appearance="outline" class="w-100" color="primary">
+              <mat-label>Fecha de la factura</mat-label>
+              <input matInput [matDatepicker]="invoicePicker" formControlName="invoiceDate" [max]="today" />
+              <mat-datepicker-toggle matIconSuffix [for]="invoicePicker"></mat-datepicker-toggle>
+              <mat-datepicker #invoicePicker></mat-datepicker>
+              @if (header.controls.invoiceDate.invalid) { <mat-error>Fecha valida, no futura</mat-error> }
+            </mat-form-field>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Productos -->
+    <mat-card class="cardWithShadow">
+      <mat-card-content class="p-24">
+        <div class="d-flex align-items-center justify-content-between m-b-16">
+          <h5 class="f-s-16 f-w-600 m-0">Productos</h5>
+          @if (lines().length) {
+          <span class="f-s-14 text-muted">{{ lines().length }} {{ lines().length === 1 ? 'producto' : 'productos' }} · {{ totals().units }} {{ totals().units === 1 ? 'unidad' : 'unidades' }}</span>
+          }
+        </div>
+        <mat-form-field appearance="outline" class="w-100" color="primary">
+          <mat-label>Codigo de barras o nombre del producto</mat-label>
+          <i-tabler matPrefix name="search" class="icon-20 m-l-8 m-r-4 d-flex"></i-tabler>
+          <input #searchInput matInput [formControl]="search" [matAutocomplete]="productAuto" autocomplete="off"
+            (keydown.enter)="$event.preventDefault(); submitSearch()" />
+          <mat-autocomplete #productAuto="matAutocomplete">
+            @for (p of suggestions(); track p.productId) {
+            <mat-option [value]="search.value" (onSelectionChange)="$event.isUserInput && pick(p)">
+              <div class="d-flex justify-content-between gap-12 w-100">
+                <span>{{ p.name }} @if (p.barcode) { <span class="text-muted f-s-12">{{ p.barcode }}</span> }</span>
+                <span class="text-muted f-s-12">costo {{ p.purchasePrice != null ? '$' + (p.purchasePrice | number: '1.2-2') : '-' }}</span>
+              </div>
+            </mat-option>
+            }
+          </mat-autocomplete>
+        </mat-form-field>
+        <p class="field-note">Enter con el lector de codigo de barras. Si el producto no existe, creelo en Productos.</p>
+        @if (busy()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+        @if (lines().length) {
+        <div class="lines m-t-16" role="table" aria-label="Productos de la compra">
+          <div class="line line-head" role="row">
+            <span role="columnheader">Producto</span>
+            <span role="columnheader" class="text-right">Cantidad</span>
+            <span role="columnheader" class="text-right">Costo sin IVA</span>
+            <span role="columnheader" class="text-right">Total</span>
+            <span role="columnheader" class="text-right">Margen</span>
+            <span></span>
+          </div>
+          @for (l of lines(); track l.productId) {
+          @let m = marginOf(l);
+          <div class="line" role="row" [class.just-added]="lastAddedId() === l.productId">
+            <div class="cell-product" role="cell">
+              <div class="f-w-600">{{ l.name }}</div>
+              <div class="f-s-12 text-muted">
+                @if (l.barcode) { {{ l.barcode }} · } IVA {{ l.taxRate | number: '1.0-0' }}% · PVP ${{ l.retailPrice | number: '1.2-2' }}
+                @if (l.previousCost != null && l.previousCost !== l.unitCost) {
+                · <span [class.dash-text-bad]="l.unitCost > l.previousCost" [class.dash-text-good]="l.unitCost < l.previousCost">
+                  antes ${{ l.previousCost | number: '1.2-2' }}</span>
+                }
+              </div>
+            </div>
+            <label class="cell-num cell-qty" role="cell">
+              <span class="cell-label">Cantidad</span>
+              <input class="cell-input" type="number" min="1" step="1" inputmode="numeric" [value]="l.quantity"
+                (input)="setQuantity(l, $any($event.target).value)" [attr.aria-label]="'Cantidad de ' + l.name" />
+            </label>
+            <label class="cell-num cell-cost" role="cell">
+              <span class="cell-label">Costo sin IVA</span>
+              <input class="cell-input" type="number" min="0" step="0.01" inputmode="decimal" [value]="l.unitCost"
+                (change)="setCost(l, $any($event.target).value)" [attr.aria-label]="'Costo de ' + l.name" />
+            </label>
+            <div class="cell-total text-right f-w-600" role="cell">
+              <span class="cell-label">Total</span>${{ l.quantity * l.unitCost | number: '1.2-2' }}
+            </div>
+            <div class="cell-margin text-right" role="cell">
+              <span class="cell-label">Margen</span>
+              @if (m === null) { <span class="text-muted">-</span> }
+              @else {
+              <span class="dash-status"
+                [class]="m < 0 ? 'bg-light-error dash-text-bad' : m < lowMargin ? 'bg-light-warning' : 'bg-light-success dash-text-good'">
+                {{ m | number: '1.0-0' }}%
+              </span>
+              }
+            </div>
+            <div class="cell-remove text-right" role="cell">
+              <button mat-icon-button type="button" (click)="remove(l)" [attr.aria-label]="'Quitar ' + l.name">
+                <i-tabler name="trash" class="icon-18 d-flex"></i-tabler>
+              </button>
+            </div>
+          </div>
+          }
+        </div>
+        } @else {
+        <div class="dash-empty">
+          <i-tabler name="package" class="icon-30 d-block m-b-8"></i-tabler>
+          Escanee o busque los productos de la factura.<br />
+          El costo se llena con el ultimo registrado; corrijalo si cambio.
+        </div>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- Resumen y pago -->
+  <div class="col-lg-4">
+    <mat-card class="cardWithShadow summary">
+      <mat-card-content class="p-24">
+        <h5 class="f-s-16 f-w-600 m-t-0 m-b-16">Resumen</h5>
+        <div class="f-s-14">
+          <div class="d-flex justify-content-between m-b-4"><span>Subtotal 15%</span><span>${{ totals().taxed | number: '1.2-2' }}</span></div>
+          <div class="d-flex justify-content-between m-b-4"><span>Subtotal 0%</span><span>${{ totals().zero | number: '1.2-2' }}</span></div>
+          <div class="d-flex justify-content-between m-b-8"><span>IVA</span><span>${{ totals().tax | number: '1.2-2' }}</span></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-baseline total-row">
+          <span class="f-s-16 f-w-600">Total</span>
+          <span class="f-s-24 f-w-600">${{ totals().total | number: '1.2-2' }}</span>
+        </div>
+        <p class="f-s-12 text-muted m-t-4 m-b-0">Compare con el total de la factura antes de guardar.</p>
+        @if (lowMarginCount()) {
+        <div class="bg-light-warning rounded p-12 m-t-16 f-s-14 d-flex gap-6">
+          <i-tabler name="alert-triangle" class="icon-18 flex-shrink-0"></i-tabler>
+          <span>{{ lowMarginCount() === 1 ? '1 producto queda' : lowMarginCount() + ' productos quedan' }} con margen menor
+            a {{ lowMargin }}%. Revise su precio de venta en Productos.</span>
+        </div>
+        }
+
+        <h6 class="f-s-14 f-w-600 m-t-24 m-b-12">Pago al proveedor</h6>
+        <div [formGroup]="header">
+          <mat-button-toggle-group formControlName="credit" class="w-100 m-b-16" aria-label="Condicion de pago">
+            <mat-button-toggle class="grow" [value]="false">Contado</mat-button-toggle>
+            <mat-button-toggle class="grow" [value]="true">Credito</mat-button-toggle>
+          </mat-button-toggle-group>
+          @if (credit()) {
+          <mat-form-field appearance="outline" class="w-100" color="primary">
+            <mat-label>Vence el</mat-label>
+            <input matInput [matDatepicker]="duePicker" formControlName="dueDate" [min]="header.controls.invoiceDate.value"
+              (dateChange)="markDueTouched()" />
+            <mat-datepicker-toggle matIconSuffix [for]="duePicker"></mat-datepicker-toggle>
+            <mat-datepicker #duePicker></mat-datepicker>
+          </mat-form-field>
+          <p class="field-note">Queda en cuentas por pagar hasta registrar los pagos.</p>
+          }
+        </div>
+        @if (!credit()) {
+        <app-payment-source [form]="payment" [accounts]="accounts()" [cash]="cash()" [amount]="totals().total" />
+        }
+        <mat-form-field appearance="outline" class="w-100 m-t-8" color="primary" [formGroup]="header">
+          <mat-label>Observaciones (opcional)</mat-label>
+          <textarea matInput formControlName="remarks" rows="2" maxlength="500"></textarea>
+        </mat-form-field>
+
+        @if (problem(); as p) { <p class="f-s-14 text-muted m-t-0 m-b-8">{{ p }}</p> }
+        <button mat-flat-button color="primary" class="w-100 save-btn" type="button" (click)="save()"
+          [disabled]="saving() || !!problem()">
+          {{ saving() ? 'Guardando...' : 'Registrar compra' }}
+        </button>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>

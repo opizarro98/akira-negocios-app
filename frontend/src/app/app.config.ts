@@ -40,6 +40,8 @@ import {
   IconHourglass,
   IconRefresh,
   IconLayoutDashboard,
+  IconTruckDelivery,
+  IconArrowLeft,
 } from 'angular-tabler-icons/icons';
 import { NgScrollbarModule } from 'ngx-scrollbar';
 
@@ -98,6 +100,8 @@ export const appConfig: ApplicationConfig = {
         IconHourglass,
         IconRefresh,
         IconLayoutDashboard,
+        IconTruckDelivery,
+        IconArrowLeft,
       }),
       NgScrollbarModule
     ),
